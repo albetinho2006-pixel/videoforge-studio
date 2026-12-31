@@ -13,6 +13,7 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 ## Publicidade (fase de integração/teste)
 - Google Mobile Ads SDK e UMP estão integrados no módulo Android.
 - São usados apenas IDs de demonstração oficiais da Google durante o desenvolvimento.
+- Foi adicionado um banner adaptável ancorado no rodapé, separado do WebView para não cobrir os controlos; o banner e o anúncio recompensado usam IDs oficiais de teste e podem gerar receita por impressões e cliques legítimos quando forem substituídos por unidades reais e aprovadas.
 - Regra de monetização: a exportação gratuita aplica a marca de água VideoForge; a opção sem marca de água exige um anúncio recompensado concluído e validado pelo callback nativo do Google Mobile Ads SDK.
 - A unidade recompensada ainda usa o ID oficial de teste da Google. Substituir pelo ID real da unidade antes da publicação.
 - Se o anúncio não estiver disponível, falhar ou não for concluído, a opção sem marca de água não é desbloqueada. A exportação gratuita com marca de água continua disponível.
