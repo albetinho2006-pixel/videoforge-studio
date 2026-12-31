@@ -328,27 +328,100 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private File getProjectsDirectory() {
+        File directory = new File(getFilesDir(), "projects");
+        if (!directory.exists()) directory.mkdirs();
+        return directory;
+    }
+
+    private File getProjectFile(String id) {
+        if (id == null || !id.matches("[A-Za-z0-9_-]{1,64}")) return null;
+        return new File(getProjectsDirectory(), id + ".json");
+    }
+
     private final class ProjectBridge {
         @JavascriptInterface
         public boolean saveProject(String projectJson) {
+            File target = null;
+            File temporary = null;
             try {
-                if (selectedVideoUri == null) return false;
                 JSONObject project = new JSONObject(projectJson);
-                project.put("videoUri", selectedVideoUri.toString());
-                projectPreferences.edit().putString("video_uri", selectedVideoUri.toString())
-                        .putString("project_json", project.toString()).apply();
+                String id = project.optString("id", "");
+                target = getProjectFile(id);
+                if (target == null) return false;
+                String uri = project.optString("videoUri", "");
+                if (selectedVideoUri != null) uri = selectedVideoUri.toString();
+                if (uri.isEmpty()) return false;
+                project.put("videoUri", uri);
+                project.put("updatedAt", System.currentTimeMillis());
+                temporary = new File(target.getParentFile(), target.getName() + ".tmp");
+                try (OutputStream out = new java.io.FileOutputStream(temporary)) {
+                    out.write(project.toString().getBytes("UTF-8"));
+                    out.flush();
+                }
+                if (target.exists() && !target.delete()) throw new IOException("Cannot replace project");
+                if (!temporary.renameTo(target)) throw new IOException("Cannot commit project file");
                 return true;
             } catch (Exception error) {
+                if (temporary != null) temporary.delete();
                 Log.e(TAG, "Could not save project", error);
                 return false;
             }
         }
+
         @JavascriptInterface
-        public String loadProject() { return projectPreferences.getString("project_json", ""); }
+        public String listProjects() {
+            JSONArray result = new JSONArray();
+            File[] files = getProjectsDirectory().listFiles((dir, name) -> name.endsWith(".json"));
+            if (files == null) return result.toString();
+            java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+            for (File file : files) {
+                try {
+                    JSONObject project = new JSONObject(readProjectFile(file));
+                    JSONObject summary = new JSONObject();
+                    summary.put("id", project.optString("id", file.getName().replace(".json", "")));
+                    summary.put("projectName", project.optString("projectName", "Projeto sem título"));
+                    summary.put("fileName", project.optString("fileName", "Vídeo"));
+                    summary.put("updatedAt", project.optLong("updatedAt", file.lastModified()));
+                    result.put(summary);
+                } catch (Exception error) { Log.w(TAG, "Skipping invalid project file " + file.getName()); }
+            }
+            return result.toString();
+        }
+
         @JavascriptInterface
-        public void clearProject() {
-            projectPreferences.edit().remove("video_uri").remove("project_json").apply();
-            selectedVideoUri = null;
+        public String loadProject(String id) {
+            try {
+                File file = getProjectFile(id);
+                if (file == null || !file.isFile()) return "";
+                String json = readProjectFile(file);
+                JSONObject project = new JSONObject(json);
+                String uri = project.optString("videoUri", "");
+                if (!uri.isEmpty()) selectedVideoUri = Uri.parse(uri);
+                return json;
+            } catch (Exception error) {
+                Log.e(TAG, "Could not load project", error);
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean deleteProject(String id) {
+            File file = getProjectFile(id);
+            return file != null && (!file.exists() || file.delete());
+        }
+
+        @JavascriptInterface
+        public void clearCurrentVideo() { selectedVideoUri = null; }
+
+        private String readProjectFile(File file) throws IOException {
+            try (InputStream in = new FileInputStream(file);
+                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                return out.toString("UTF-8");
+            }
         }
     }
     private final class AdsBridge {
