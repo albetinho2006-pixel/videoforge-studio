@@ -28,7 +28,7 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 - GitHub Actions já compilou um APK de depuração em execução anterior.
 
 ## Ainda em desenvolvimento
-- A timeline já regista visualmente cortes e divisões; a exportação atual aplica o intervalo de início/fim. A composição de múltiplos segmentos ainda não está ligada ao renderizador.
+- A timeline regista cortes e divisões; a exportação cria uma composição sequencial dos segmentos e aplica a velocidade selecionada.
 - Motor de renderização local baseado em AndroidX Media3 Transformer: MP4, corte por intervalo e overlay de marca de água VideoForge na exportação gratuita.
 - A exportação sem marca de água é desbloqueada apenas após a recompensa do anúncio e usa o mesmo renderizador sem overlay.
 - O exportador guarda o MP4 através do seletor de documentos Android. Compatibilidade e desempenho ainda precisam de testes físicos no Itel A58 Pro.
@@ -42,11 +42,13 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 - O último projeto é guardado localmente com a referência persistente ao vídeo de origem e recuperado ao abrir novamente a aplicação.
 - A modalidade gratuita aplica texto VideoForge diretamente aos frames; a modalidade sem marca de água só pode ser iniciada após confirmação do anúncio recompensado.
 - O ficheiro temporário é criado na cache privada e copiado para o destino escolhido pelo utilizador através do seletor Android, sem bloquear a interface durante a cópia.
-- As divisões da timeline, velocidade, faixas adicionais e restantes efeitos ainda não são aplicados ao ficheiro exportado.
+- Faixas de áudio independentes, mistura de várias fontes, transições e efeitos adicionais ainda não estão implementados no renderizador.
 
 ## Compilar
 O workflow `.github/workflows/build-apk.yml` compila o APK de depuração e publica-o como artefacto do GitHub Actions. O APK de depuração não é uma versão de lançamento assinada para distribuição na Play Store.
 
 
-### Timeline export
-- Timeline split points are exported as sequential segments with Media3 Composition. Each segment preserves its selected source interval.
+### Exportação e projetos
+- Os pontos de divisão são exportados como segmentos sequenciais com Media3 Composition.
+- A velocidade selecionada é aplicada no processamento de cada segmento.
+- O último projeto é guardado automaticamente localmente após alterações e recuperado ao reabrir a aplicação.
