@@ -41,7 +41,7 @@
             <div class="panel-heading"><span>PRÉ-VISUALIZAÇÃO</span><span id="previewStatus">Nenhum ficheiro</span></div>
             <div class="preview-stage" id="previewStage">
               <div class="empty-preview" id="emptyPreview"><div class="play-orb">▶</div><b>O teu próximo vídeo começa aqui.</b><span>Importa um vídeo para iniciar a edição.</span><button class="primary-btn" id="importMain">＋ Importar vídeo</button></div>
-              <video id="videoPreview" controls playsinline hidden></video>
+              <video id="videoPreview" controls playsinline hidden></video><div class="text-overlay-preview" id="textOverlayPreview" hidden></div>
             </div>
             <div class="preview-controls"><span id="currentTime">00:00.00</span><input id="seekBar" type="range" min="0" max="1000" value="0" aria-label="Posição do vídeo"><span id="totalTime">00:00.00</span></div>
           </section>
@@ -52,7 +52,12 @@
               <label>Nome do ficheiro</label><div class="property-value" id="fileName">—</div>
               <label>Duração</label><div class="property-value" id="fileDuration">—</div>
               <label>Início do corte</label><div class="property-value" id="trimStartValue">00:00.00</div><button class="outline-btn full" id="setTrimStart">Marcar início no cursor</button><label>Fim do corte</label><div class="property-value" id="trimEndValue">00:00.00</div><button class="outline-btn full" id="setTrimEnd">Marcar fim no cursor</button><button class="outline-btn full" id="splitClip">Dividir no cursor</button><div class="split-list" id="splitList">Sem divisões</div><label>Velocidade</label><select id="speedSelect"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1× Normal</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
-              <label>Volume</label><input id="volumeControl" type="range" min="0" max="100" value="100">
+              <label>Volume do vídeo</label><input id="volumeControl" type="range" min="0" max="100" value="100">
+              <div class="tool-divider"></div>
+              <label>Texto sobre o vídeo</label>
+              <input id="overlayTextInput" class="text-overlay-input" type="text" maxlength="120" placeholder="Escreve o teu texto...">
+              <div class="text-overlay-actions"><button class="outline-btn" id="applyOverlayText">Aplicar texto</button><button class="mini-btn" id="clearOverlayText" aria-label="Limpar texto">×</button></div>
+              <small class="tool-hint">O texto será mostrado na pré-visualização e incluído no vídeo exportado.</small>
               <button class="outline-btn full" id="removeClip">Remover clip</button>
             </div>
           </section>
@@ -62,6 +67,7 @@
           <div class="ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span></div>
           <div class="track-row"><div class="track-label">▣ V1</div><div class="track-content" id="videoTrack"><div class="track-placeholder">A faixa de vídeo aparecerá aqui</div></div></div>
           <div class="track-row"><div class="track-label">♫ A1</div><div class="track-content audio-track"><div class="track-placeholder">Faixa de áudio</div></div></div>
+          <div class="track-row"><div class="track-label">T1</div><div class="track-content audio-track" id="textTrack"><div class="track-placeholder">Faixa de texto</div></div></div>
           <div class="timeline-footer"><span>00:00.00</span><span id="timelineDuration">Duração: 00:00</span></div>
         </section>
         <input id="fileInput" type="file" accept="video/*" hidden>
