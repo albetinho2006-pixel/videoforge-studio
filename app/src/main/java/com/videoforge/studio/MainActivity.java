@@ -27,8 +27,14 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
 import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
 import com.google.android.gms.ads.FullScreenContentCallback;
 import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
@@ -62,8 +68,12 @@ public final class MainActivity extends Activity {
 
     // Official Google rewarded test unit. Replace before production.
     private static final String TEST_REWARDED_UNIT = "ca-app-pub-3940256099942544/5224354917";
+    // Official Google banner test unit. Replace before production.
+    private static final String TEST_BANNER_UNIT = "ca-app-pub-3940256099942544/6300978111";
 
     private WebView webView;
+    private FrameLayout bannerContainer;
+    private AdView bannerAdView;
     private SharedPreferences projectPreferences;
     private ValueCallback<Uri[]> pendingFileCallback;
     private ConsentInformation consentInformation;
@@ -90,7 +100,17 @@ public final class MainActivity extends Activity {
             catch (Exception ignored) { selectedVideoUri = null; }
         }
         webView = new WebView(this);
-        setContentView(webView);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        root.addView(webView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        bannerContainer = new FrameLayout(this);
+        bannerContainer.setVisibility(View.GONE);
+        root.addView(bannerContainer, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -146,7 +166,31 @@ public final class MainActivity extends Activity {
         adsSdkInitialized = true;
         MobileAds.initialize(this, initializationStatus -> runOnUiThread(() -> {
             loadRewardedAd();
+            loadBannerAd();
         }));
+    }
+
+
+    private void loadBannerAd() {
+        if (!adsSdkInitialized || isFinishing() || bannerAdView != null || bannerContainer == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        int widthDp = Math.max(1, (int) (getResources().getDisplayMetrics().widthPixels / density));
+        bannerAdView = new AdView(this);
+        bannerAdView.setAdUnitId(TEST_BANNER_UNIT);
+        bannerAdView.setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, widthDp));
+        bannerAdView.setAdListener(new AdListener() {
+            @Override public void onAdLoaded() {
+                if (bannerContainer != null) bannerContainer.setVisibility(View.VISIBLE);
+            }
+            @Override public void onAdFailedToLoad(LoadAdError error) {
+                Log.d(TAG, "Banner ad not available: " + error.getMessage());
+                if (bannerContainer != null) bannerContainer.setVisibility(View.GONE);
+            }
+        });
+        bannerContainer.removeAllViews();
+        bannerContainer.addView(bannerAdView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        bannerAdView.loadAd(new AdRequest.Builder().build());
     }
 
     private void loadRewardedAd() {
@@ -518,6 +562,16 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (bannerAdView != null) bannerAdView.resume();
+    }
+
+    @Override protected void onPause() {
+        if (bannerAdView != null) bannerAdView.pause();
+        super.onPause();
+    }
+
     @Override public void onBackPressed() {
         if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
@@ -527,6 +581,7 @@ public final class MainActivity extends Activity {
         if (pendingFileCallback != null) pendingFileCallback.onReceiveValue(null);
         if (activeTransformer != null) activeTransformer.cancel();
         cleanupExport();
+        if (bannerAdView != null) { bannerAdView.destroy(); bannerAdView = null; }
         if (webView != null) { webView.removeJavascriptInterface("VideoForgeAds"); webView.destroy(); webView = null; }
         super.onDestroy();
     }
