@@ -223,7 +223,7 @@
     if (!projects.length) { list.innerHTML = '<div class="project-empty">Ainda não existem projetos guardados. Cria um projeto e importa um vídeo para começar.</div>'; return; }
     list.innerHTML = projects.map(p => {
       const date = p.updatedAt ? new Date(Number(p.updatedAt)).toLocaleString() : "Data desconhecida";
-      return '<article class="project-card"><div class="project-card-main"><b>'+escapeHtml(p.projectName || "Projeto sem título")+'</b><span>'+escapeHtml(p.fileName || "Vídeo")+'</span><small>Atualizado: '+escapeHtml(date)+'</small></div><div class="project-card-actions"><button class="outline-btn" data-open-project="'+escapeHtml(p.id)+'">Abrir</button><button class="mini-btn" data-delete-project="'+escapeHtml(p.id)+'" aria-label="Eliminar projeto">×</button></div></article>';
+      return '<article class="project-card"><div class="project-card-main"><b>'+escapeHtml(p.projectName || "Projeto sem título")+'</b><span>'+escapeHtml(p.fileName || "Vídeo")+'</span><small>Atualizado: '+escapeHtml(date)+'</small></div><div class="project-card-actions"><button class="outline-btn" data-open-project="'+escapeHtml(p.id)+'">Abrir</button><button class="mini-btn" data-rename-project="'+escapeHtml(p.id)+'" aria-label="Renomear projeto">✎</button><button class="mini-btn" data-delete-project="'+escapeHtml(p.id)+'" aria-label="Eliminar projeto">×</button></div></article>';
     }).join("");
     list.querySelectorAll("[data-open-project]").forEach(button => button.addEventListener("click", () => {
       const id = button.dataset.openProject;
