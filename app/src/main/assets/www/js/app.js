@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const video = $("videoPreview"), fileInput = $("fileInput");
   let objectUrl = null, zoom = 100, toastTimer = null;
-  let trimStart = 0, trimEnd = 0, splitPoints = [];
+  let trimStart = 0, trimEnd = 0, splitPoints = [], waitingForReward = false;
   function notify(message) {
     const el = $("toast"); el.textContent = message; el.classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
@@ -104,7 +104,46 @@
     document.querySelector('meta[name="theme-color"]').content = next === "dark" ? "#10131c" : "#f1f3f8";
   });
   $("saveProject").addEventListener("click", () => notify("Guardar projeto completo será ligado ao gestor de projetos."));
-  $("exportBtn").addEventListener("click", () => notify("A timeline já permite marcar cortes e divisões. O renderizador de exportação ainda está em desenvolvimento."));
+  const exportDialog = $("exportDialog");
+  function openExportDialog() {
+    if (!video.duration || !Number.isFinite(video.duration)) return notify("Importa um vídeo antes de exportar.");
+    exportDialog.hidden = false;
+  }
+  function startNativeExport(withWatermark) {
+    if (!window.VideoForgeNative || typeof window.VideoForgeNative.exportVideo !== "function") {
+      return notify("A exportação nativa só está disponível na aplicação Android.");
+    }
+    $("exportNote").textContent = "Escolhe onde guardar o MP4. O processamento acontece neste dispositivo.";
+    window.VideoForgeNative.exportVideo(trimStart, trimEnd, withWatermark);
+  }
+  $("exportBtn").addEventListener("click", openExportDialog);
+  $("closeExport").addEventListener("click", () => { exportDialog.hidden = true; });
+  $("exportWithWatermark").addEventListener("click", () => {
+    exportDialog.hidden = true;
+    startNativeExport(true);
+  });
+  $("exportWithoutWatermark").addEventListener("click", () => {
+    if (!window.VideoForgeAds || typeof window.VideoForgeAds.requestNoWatermarkReward !== "function") {
+      return notify("O anúncio recompensado não está disponível nesta versão.");
+    }
+    waitingForReward = true;
+    $("exportNote").textContent = "A aguardar a confirmação do anúncio recompensado…";
+    exportDialog.hidden = true;
+    window.VideoForgeAds.requestNoWatermarkReward();
+  });
+  window.VideoForgeAdsResult = (earned) => {
+    if (!waitingForReward) return;
+    waitingForReward = false;
+    if (earned === true) {
+      notify("Recompensa confirmada. A preparar exportação sem marca de água.");
+      startNativeExport(false);
+    } else {
+      notify("Anúncio não concluído ou recompensa indisponível. Podes exportar com marca de água gratuitamente.");
+    }
+  };
+  window.VideoForgeExportResult = (success, message) => {
+    notify(message || (success ? "Exportação concluída." : "A exportação falhou."));
+  };
   $("zoomIn").addEventListener("click", () => { zoom = Math.min(300, zoom + 25); $("zoomLabel").textContent = `${zoom}%`; });
   $("zoomOut").addEventListener("click", () => { zoom = Math.max(50, zoom - 25); $("zoomLabel").textContent = `${zoom}%`; });
   document.querySelectorAll("[data-tool]").forEach(btn => {
