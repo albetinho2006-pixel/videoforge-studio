@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const video = $("videoPreview"), fileInput = $("fileInput");
   let objectUrl = null, zoom = 100, toastTimer = null, autosaveTimer = null, projectId = null;
-  let trimStart = 0, trimEnd = 0, splitPoints = [], waitingForReward = false, exportBusy = false, exportSpeed = 1;
+  let trimStart = 0, trimEnd = 0, splitPoints = [], waitingForReward = false, exportBusy = false, exportSpeed = 1, overlayText = "";
   function notify(message) {
     const el = $("toast"); el.textContent = message; el.classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
@@ -20,7 +20,7 @@
     const project = { id: projectId, projectName: $("projectName").textContent || "Projeto sem título",
       fileName: $("fileName").textContent || "video", duration: video.duration,
       trimStart: trimStart, trimEnd: trimEnd, splitPoints: splitPoints.slice(),
-      speed: exportSpeed, volume: video.volume };
+      speed: exportSpeed, volume: video.volume, overlayText };
     try {
       if (window.VideoForgeProjects && typeof window.VideoForgeProjects.saveProject === "function") {
         const saved = window.VideoForgeProjects.saveProject(JSON.stringify(project));
@@ -114,6 +114,26 @@
   });
   $("speedSelect").addEventListener("change", e => { exportSpeed = Number(e.target.value); video.playbackRate = exportSpeed; scheduleAutosave(); notify(`Velocidade: ${e.target.value}×`); });
   $("volumeControl").addEventListener("input", e => { video.volume = Number(e.target.value) / 100; scheduleAutosave(); });
+  function updateTextOverlay() {
+    const preview = $("textOverlayPreview");
+    preview.textContent = overlayText;
+    preview.hidden = !overlayText;
+    $("overlayTextInput").value = overlayText;
+    const track = $("textTrack");
+    track.innerHTML = overlayText ? '<div class="text-clip-block">'+escapeHtml(overlayText)+'</div>' : '<div class="track-placeholder">Faixa de texto</div>';
+  }
+  $("applyOverlayText").addEventListener("click", () => {
+    overlayText = $("overlayTextInput").value.trim().slice(0,120);
+    updateTextOverlay(); scheduleAutosave();
+    notify(overlayText ? "Texto aplicado à pré-visualização e exportação." : "Texto removido.");
+  });
+  $("clearOverlayText").addEventListener("click", () => {
+    overlayText = ""; updateTextOverlay(); scheduleAutosave(); notify("Texto removido.");
+  });
+  $("overlayTextInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") $("applyOverlayText").click();
+  });
+
   $("removeClip").addEventListener("click", () => {
     video.pause(); video.removeAttribute("src"); video.load();
     video.hidden = true; $("emptyPreview").hidden = false;
@@ -150,7 +170,7 @@
     const points = splitPoints.filter(p => p > trimStart && p < trimEnd).sort((a,b) => a-b);
     const bounds = [trimStart, ...points, trimEnd];
     const segments = bounds.slice(0, -1).map((start, i) => ({ start, end: bounds[i + 1] }));
-    window.VideoForgeNative.exportVideo(JSON.stringify(segments), withWatermark, exportSpeed);
+    window.VideoForgeNative.exportVideo(JSON.stringify(segments), withWatermark, exportSpeed, overlayText);
   }
   $("exportBtn").addEventListener("click", openExportDialog);
   $("closeExport").addEventListener("click", () => { exportDialog.hidden = true; });
@@ -188,6 +208,8 @@
   function applySavedProject(saved) {
     if (!saved || !saved.videoUri) return false;
     projectId = saved.id || null;
+    overlayText = typeof saved.overlayText === "string" ? saved.overlayText.slice(0,120) : "";
+    updateTextOverlay();
     video.src = saved.videoUri; video.hidden = false; $("emptyPreview").hidden = true;
     $("inspectorEmpty").hidden = true; $("clipProperties").hidden = false;
     $("previewStatus").textContent = "Projeto recuperado";
@@ -266,7 +288,7 @@
     $("previewStatus").textContent = "Novo projeto"; $("projectName").textContent = "Projeto sem título";
     $("fileName").textContent = "—"; $("fileInput").value = "";
     if (objectUrl) URL.revokeObjectURL(objectUrl); objectUrl = null;
-    trimStart = 0; trimEnd = 0; splitPoints = []; exportSpeed = 1; projectId = null;
+    trimStart = 0; trimEnd = 0; splitPoints = []; overlayText = ""; updateTextOverlay(); exportSpeed = 1; projectId = null; overlayText = ""; updateTextOverlay();
     if (window.VideoForgeProjects) window.VideoForgeProjects.clearCurrentVideo();
     $("videoTrack").innerHTML = '<div class="track-placeholder">A faixa de vídeo aparecerá aqui</div>';
     $("timelineHint").textContent = " · Importa media para começar"; $("timelineDuration").textContent = "Duração: 00:00";
