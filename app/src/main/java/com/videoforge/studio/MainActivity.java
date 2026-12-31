@@ -283,10 +283,6 @@ public final class MainActivity extends Activity {
             cleanupExport();
         }
         sendExportResultToWeb(copied, copied ? "Vídeo exportado e guardado." : "A exportação terminou, mas não foi possível guardar o ficheiro.");
-        if (copied) {
-            AdsBridge bridge = new AdsBridge();
-            bridge.onExportCompleted();
-        }
     }
 
     private void cleanupExport() {
