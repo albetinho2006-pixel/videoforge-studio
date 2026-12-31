@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -11,10 +13,28 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.ump.ConsentInformation;
+import com.google.android.ump.ConsentRequestParameters;
+import com.google.android.ump.UserMessagingPlatform;
+
 public final class MainActivity extends Activity {
+    private static final String TAG = "VideoForge";
     private static final int PICK_VIDEO = 4102;
+
+    // Google demo ad unit. Replace with the app's own AdMob unit before release.
+    private static final String TEST_INTERSTITIAL_UNIT = "ca-app-pub-3940256099942544/1033173712";
+
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
+    private ConsentInformation consentInformation;
+    private InterstitialAd interstitialAd;
+    private boolean adsSdkInitialized = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -30,6 +50,7 @@ public final class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setSupportZoom(false);
 
+        webView.addJavascriptInterface(new AdsBridge(), "VideoForgeAds");
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !"file".equals(request.getUrl().getScheme());
@@ -47,6 +68,71 @@ public final class MainActivity extends Activity {
             }
         });
         webView.loadUrl("file:///android_asset/www/index.html");
+        prepareConsentAndAds();
+    }
+
+    private void prepareConsentAndAds() {
+        consentInformation = UserMessagingPlatform.getConsentInformation(this);
+        ConsentRequestParameters params = new ConsentRequestParameters.Builder().build();
+        consentInformation.requestConsentInfoUpdate(
+                this,
+                params,
+                () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(
+                        this,
+                        formError -> {
+                            if (consentInformation.canRequestAds()) initializeAdsSdk();
+                        }),
+                requestError -> {
+                    Log.w(TAG, "Consent information update failed: " + requestError.getMessage());
+                    if (consentInformation.canRequestAds()) initializeAdsSdk();
+                });
+        if (consentInformation.canRequestAds()) initializeAdsSdk();
+    }
+
+    private void initializeAdsSdk() {
+        if (adsSdkInitialized) return;
+        adsSdkInitialized = true;
+        MobileAds.initialize(this, initializationStatus -> runOnUiThread(this::loadInterstitial));
+    }
+
+    private void loadInterstitial() {
+        if (!adsSdkInitialized || isFinishing()) return;
+        AdRequest request = new AdRequest.Builder().build();
+        InterstitialAd.load(this, TEST_INTERSTITIAL_UNIT, request, new InterstitialAdLoadCallback() {
+            @Override public void onAdLoaded(InterstitialAd ad) {
+                interstitialAd = ad;
+                interstitialAd.setFullScreenContentCallback(new FullScreenContentCallback() {
+                    @Override public void onAdDismissedFullScreenContent() {
+                        interstitialAd = null;
+                        loadInterstitial();
+                    }
+                    @Override public void onAdFailedToShowFullScreenContent(com.google.android.gms.ads.AdError error) {
+                        interstitialAd = null;
+                        loadInterstitial();
+                    }
+                });
+            }
+            @Override public void onAdFailedToLoad(LoadAdError error) {
+                interstitialAd = null;
+                Log.d(TAG, "Interstitial not available: " + error.getMessage());
+            }
+        });
+    }
+
+    private final class AdsBridge {
+        @JavascriptInterface
+        public void onExportCompleted() {
+            runOnUiThread(() -> {
+                // Ads never block export. They are considered only after a successful export.
+                if (isFinishing() || interstitialAd == null) {
+                    loadInterstitial();
+                    return;
+                }
+                InterstitialAd readyAd = interstitialAd;
+                interstitialAd = null;
+                readyAd.show(MainActivity.this);
+            });
+        }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -66,7 +152,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (pendingFileCallback != null) pendingFileCallback.onReceiveValue(null);
-        if (webView != null) { webView.destroy(); webView = null; }
+        if (webView != null) { webView.removeJavascriptInterface("VideoForgeAds"); webView.destroy(); webView = null; }
         super.onDestroy();
     }
 }
