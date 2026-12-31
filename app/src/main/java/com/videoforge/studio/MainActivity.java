@@ -76,6 +76,7 @@ public final class MainActivity extends Activity {
     private JSONArray pendingSegments;
     private boolean pendingWatermark;
     private float pendingSpeed = 1.0f;
+    private String pendingOverlayText = "";
     private boolean exportPending = false;
     private Transformer activeTransformer;
 
@@ -173,7 +174,7 @@ public final class MainActivity extends Activity {
         webView.evaluateJavascript(script, null);
     }
 
-    private void startExport(String segmentsJson, boolean watermark, float speed) {
+    private void startExport(String segmentsJson, boolean watermark, float speed, String overlayText) {
         if (selectedVideoUri == null) {
             sendExportResultToWeb(false, "Importa um vídeo antes de exportar.");
             return;
@@ -206,6 +207,8 @@ public final class MainActivity extends Activity {
         exportPending = true;
         pendingWatermark = watermark;
         pendingSpeed = speed;
+        pendingOverlayText = overlayText == null ? "" : overlayText.trim();
+        if (pendingOverlayText.length() > 120) pendingOverlayText = pendingOverlayText.substring(0, 120);
         Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         create.addCategory(Intent.CATEGORY_OPENABLE);
         create.setType("video/mp4");
@@ -236,17 +239,31 @@ public final class MainActivity extends Activity {
                 };
                 EditedMediaItem.Builder editedBuilder = new EditedMediaItem.Builder(input)
                         .setSpeed(speedProvider);
+                List<TextureOverlay> textOverlays = new ArrayList<>();
                 if (pendingWatermark) {
-                    StaticOverlaySettings settings = new StaticOverlaySettings.Builder()
+                    StaticOverlaySettings watermarkSettings = new StaticOverlaySettings.Builder()
                             .setOverlayFrameAnchor(-1f, -1f)
                             .setBackgroundFrameAnchor(-0.94f, -0.94f)
                             .setAlphaScale(0.88f)
                             .build();
-                    SpannableString label = new SpannableString("VideoForge Studio Ultimate");
-                    label.setSpan(new ForegroundColorSpan(Color.WHITE), 0, label.length(),
+                    SpannableString watermarkLabel = new SpannableString("VideoForge Studio Ultimate");
+                    watermarkLabel.setSpan(new ForegroundColorSpan(Color.WHITE), 0, watermarkLabel.length(),
                             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    TextOverlay overlay = TextOverlay.createStaticTextOverlay(label, settings);
-                    OverlayEffect overlayEffect = new OverlayEffect(Collections.singletonList(overlay));
+                    textOverlays.add(TextOverlay.createStaticTextOverlay(watermarkLabel, watermarkSettings));
+                }
+                if (!pendingOverlayText.isEmpty()) {
+                    StaticOverlaySettings userTextSettings = new StaticOverlaySettings.Builder()
+                            .setOverlayFrameAnchor(0f, -0.72f)
+                            .setBackgroundFrameAnchor(0f, -0.72f)
+                            .setAlphaScale(1f)
+                            .build();
+                    SpannableString userLabel = new SpannableString(pendingOverlayText);
+                    userLabel.setSpan(new ForegroundColorSpan(Color.WHITE), 0, userLabel.length(),
+                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    textOverlays.add(TextOverlay.createStaticTextOverlay(userLabel, userTextSettings));
+                }
+                if (!textOverlays.isEmpty()) {
+                    OverlayEffect overlayEffect = new OverlayEffect(textOverlays);
                     editedBuilder.setEffects(new Effects(Collections.emptyList(),
                             Collections.singletonList(overlayEffect)));
                 }
@@ -323,8 +340,8 @@ public final class MainActivity extends Activity {
 
     private final class ExportBridge {
         @JavascriptInterface
-        public void exportVideo(String segmentsJson, boolean watermark, float speed) {
-            runOnUiThread(() -> startExport(segmentsJson, watermark, speed));
+        public void exportVideo(String segmentsJson, boolean watermark, float speed, String overlayText) {
+            runOnUiThread(() -> startExport(segmentsJson, watermark, speed, overlayText));
         }
     }
 
