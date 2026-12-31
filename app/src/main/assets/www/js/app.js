@@ -140,7 +140,7 @@
     $("inspectorEmpty").hidden = false; $("clipProperties").hidden = true;
     $("previewStatus").textContent = "Nenhum ficheiro"; $("videoTrack").innerHTML = '<div class="track-placeholder">A faixa de vídeo aparecerá aqui</div>';
     $("timelineHint").textContent = " · Importa media para começar"; $("timelineDuration").textContent = "Duração: 00:00";
-    fileInput.value = ""; trimStart = 0; trimEnd = 0; splitPoints = [];
+    fileInput.value = ""; trimStart = 0; trimEnd = 0; splitPoints = []; overlayText = ""; updateTextOverlay();
     if (objectUrl) URL.revokeObjectURL(objectUrl); objectUrl = null;
     if (projectId && window.VideoForgeProjects && typeof window.VideoForgeProjects.deleteProject === "function") window.VideoForgeProjects.deleteProject(projectId);
     else if (projectId) { const all = JSON.parse(localStorage.getItem("videoforge-projects") || "{}"); delete all[projectId]; localStorage.setItem("videoforge-projects", JSON.stringify(all)); }
@@ -288,7 +288,7 @@
     $("previewStatus").textContent = "Novo projeto"; $("projectName").textContent = "Projeto sem título";
     $("fileName").textContent = "—"; $("fileInput").value = "";
     if (objectUrl) URL.revokeObjectURL(objectUrl); objectUrl = null;
-    trimStart = 0; trimEnd = 0; splitPoints = []; overlayText = ""; updateTextOverlay(); exportSpeed = 1; projectId = null; overlayText = ""; updateTextOverlay();
+    trimStart = 0; trimEnd = 0; splitPoints = []; exportSpeed = 1; projectId = null; overlayText = ""; updateTextOverlay();
     if (window.VideoForgeProjects) window.VideoForgeProjects.clearCurrentVideo();
     $("videoTrack").innerHTML = '<div class="track-placeholder">A faixa de vídeo aparecerá aqui</div>';
     $("timelineHint").textContent = " · Importa media para começar"; $("timelineDuration").textContent = "Duração: 00:00";
