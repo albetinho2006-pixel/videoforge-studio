@@ -67,6 +67,15 @@
         <input id="fileInput" type="file" accept="video/*" hidden>
       </section>
     </main>
+    <section class="library-dialog" id="libraryDialog" hidden role="dialog" aria-modal="true" aria-labelledby="libraryTitle">
+      <div class="library-card panel">
+        <div class="panel-heading"><span>BIBLIOTECA DE PROJETOS</span><button class="mini-btn" id="closeLibrary" aria-label="Fechar">×</button></div>
+        <h2 id="libraryTitle">Os teus projetos</h2>
+        <p class="library-subtitle">Projetos guardados apenas neste dispositivo.</p>
+        <button class="primary-btn full" id="newProject">＋ Criar novo projeto</button>
+        <div class="project-list" id="projectList"><div class="project-empty">Ainda não existem projetos guardados.</div></div>
+      </div>
+    </section>
     <section class="export-dialog" id="exportDialog" hidden role="dialog" aria-modal="true" aria-labelledby="exportTitle">
       <div class="export-card panel">
         <div class="panel-heading"><span>EXPORTAÇÃO</span><button class="mini-btn" id="closeExport" aria-label="Fechar">×</button></div>
