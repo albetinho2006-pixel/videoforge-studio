@@ -6,3 +6,20 @@ body[data-theme="light"]{color-scheme:light;--bg:#f1f3f8;--surface:#fff;--surfac
 
 
 .export-dialog{position:fixed;inset:0;z-index:20;background:#05070bd9;display:grid;place-items:center;padding:18px}.export-dialog[hidden]{display:none}.export-card{width:min(100%,420px);padding:20px;box-shadow:0 24px 80px #0008}.export-card h2{font-size:20px;margin:8px 0}.export-card p{font-size:12px;line-height:1.6;color:var(--muted)}.export-card .full{margin-top:12px;min-height:44px}.export-card small{display:block;color:var(--muted);font-size:10px;line-height:1.5;margin-top:14px}.export-card .panel-heading{align-items:center}
+
+
+.library-dialog{position:fixed;inset:0;z-index:25;background:#05070bd9;display:grid;place-items:center;padding:16px}
+.library-dialog[hidden]{display:none}
+.library-card{width:min(100%,560px);max-height:min(82vh,720px);overflow:auto;padding:20px;box-shadow:0 24px 80px #0008}
+.library-card h2{font-size:21px;margin:9px 0 4px}
+.library-subtitle{font-size:12px;color:var(--muted);margin:0 0 12px}
+.project-list{display:flex;flex-direction:column;gap:9px;margin-top:16px}
+.project-empty{padding:25px 14px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6;background:var(--surface2);border:1px dashed var(--line);border-radius:10px}
+.project-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:var(--surface2);border:1px solid var(--line);border-radius:10px}
+.project-card-main{min-width:0;display:flex;flex-direction:column;gap:4px}
+.project-card-main b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-card-main span,.project-card-main small{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-card-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.project-card-actions .outline-btn{padding:7px 10px;font-size:10px}
+.project-card-actions .mini-btn{width:30px;height:30px;padding:0;color:#e87979}
+@media(max-width:480px){.library-card{padding:14px}.project-card{align-items:flex-start}.project-card-actions{flex-direction:column}.project-card-actions .outline-btn{width:100%}}
