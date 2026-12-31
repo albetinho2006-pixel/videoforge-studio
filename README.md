@@ -32,7 +32,7 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 - Motor de renderização local baseado em AndroidX Media3 Transformer: MP4, corte por intervalo e overlay de marca de água VideoForge na exportação gratuita.
 - A exportação sem marca de água é desbloqueada apenas após a recompensa do anúncio e usa o mesmo renderizador sem overlay.
 - O exportador guarda o MP4 através do seletor de documentos Android. Compatibilidade e desempenho ainda precisam de testes físicos no Itel A58 Pro.
-- Persistência local do último projeto: URI persistente do vídeo, cortes, divisões, velocidade e volume; recuperação automática ao reabrir a aplicação.
+- Biblioteca local de múltiplos projetos: criar, guardar automaticamente, abrir, renomear, eliminar e recuperar o projeto mais recente; cada projeto guarda URI de vídeo, cortes, divisões, velocidade, volume e texto de sobreposição.
 - Ecrã inicial/biblioteca separado do editor, onde poderá existir um banner discreto.
 - Testes de reprodução e desempenho em dispositivos Android físicos.
 
@@ -42,6 +42,7 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 - O último projeto é guardado localmente com a referência persistente ao vídeo de origem e recuperado ao abrir novamente a aplicação.
 - A modalidade gratuita aplica texto VideoForge diretamente aos frames; a modalidade sem marca de água só pode ser iniciada após confirmação do anúncio recompensado.
 - O ficheiro temporário é criado na cache privada e copiado para o destino escolhido pelo utilizador através do seletor Android, sem bloquear a interface durante a cópia.
+- Texto sobreposto editável já pode ser pré-visualizado e incluído na exportação local; estilos avançados, temporização por intervalo e múltiplas camadas ainda não estão implementados.
 - Faixas de áudio independentes, mistura de várias fontes, transições e efeitos adicionais ainda não estão implementados no renderizador.
 
 ## Compilar
@@ -52,3 +53,11 @@ O workflow `.github/workflows/build-apk.yml` compila o APK de depuração e publ
 - Os pontos de divisão são exportados como segmentos sequenciais com Media3 Composition.
 - A velocidade selecionada é aplicada no processamento de cada segmento.
 - O último projeto é guardado automaticamente localmente após alterações e recuperado ao reabrir a aplicação.
+
+
+## Biblioteca de projetos e texto
+- A biblioteca guarda vários projetos em ficheiros JSON na área privada da aplicação.
+- Cada projeto pode ser aberto, renomeado ou eliminado; a ordenação usa a data de atualização.
+- O texto personalizado é guardado no projeto, apresentado na pré-visualização e renderizado no MP4 pela Media3.
+- A marca de água VideoForge permanece independente do texto personalizado e continua a ser aplicada à exportação gratuita.
+- A biblioteca e o texto ainda precisam de validação funcional no dispositivo físico, reservada para o APK final conforme o plano.
