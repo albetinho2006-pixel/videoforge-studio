@@ -1,7 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const video = $("videoPreview"), fileInput = $("fileInput");
-  let objectUrl = null, zoom = 100, toastTimer = null, autosaveTimer = null;
+  let objectUrl = null, zoom = 100, toastTimer = null, autosaveTimer = null, projectId = null;
   let trimStart = 0, trimEnd = 0, splitPoints = [], waitingForReward = false, exportBusy = false, exportSpeed = 1;
   function notify(message) {
     const el = $("toast"); el.textContent = message; el.classList.add("show");
@@ -13,20 +13,25 @@
     return `${String(m).padStart(2,"0")}:${s.toFixed(2).padStart(5,"0")}`;
   }
   function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  function makeProjectId() { return "vf_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,8); }
   function persistProject(showMessage = false) {
     if (!video.duration || !Number.isFinite(video.duration)) return false;
-    const project = { projectName: $("projectName").textContent || "Projeto sem título",
+    if (!projectId) projectId = makeProjectId();
+    const project = { id: projectId, projectName: $("projectName").textContent || "Projeto sem título",
       fileName: $("fileName").textContent || "video", duration: video.duration,
       trimStart: trimStart, trimEnd: trimEnd, splitPoints: splitPoints.slice(),
       speed: exportSpeed, volume: video.volume };
     try {
       if (window.VideoForgeProjects && typeof window.VideoForgeProjects.saveProject === "function") {
         const saved = window.VideoForgeProjects.saveProject(JSON.stringify(project));
-        if (showMessage) notify(saved ? "Projeto guardado neste dispositivo." : "Não foi possível guardar o projeto.");
+        if (showMessage) { notify(saved ? "Projeto guardado neste dispositivo." : "Não foi possível guardar o projeto."); if(saved) renderProjectLibrary(); }
         return saved;
       }
-      localStorage.setItem("videoforge-project", JSON.stringify(project));
-      if (showMessage) notify("Projeto guardado neste navegador.");
+      const all = JSON.parse(localStorage.getItem("videoforge-projects") || "{}");
+      all[projectId] = {...project, videoUri: video.src, updatedAt: Date.now()};
+      localStorage.setItem("videoforge-projects", JSON.stringify(all));
+      localStorage.setItem("videoforge-active-project", projectId);
+      if (showMessage) { notify("Projeto guardado neste navegador."); renderProjectLibrary(); }
       return true;
     } catch (error) { if (showMessage) notify("Não foi possível guardar o projeto."); return false; }
   }
@@ -48,11 +53,12 @@
   function importVideo() { fileInput.click(); }
   $("importMain").addEventListener("click", importVideo);
   document.querySelector('[data-tool="media"]').addEventListener("click", importVideo);
-  $("mediaTab").addEventListener("click", importVideo);
+  $("mediaTab").addEventListener("click", openProjectLibrary);
   fileInput.addEventListener("change", () => {
     const file = fileInput.files && fileInput.files[0];
     if (!file) return;
     if (!file.type.startsWith("video/")) return notify("Escolhe um ficheiro de vídeo válido.");
+    if (!projectId) projectId = makeProjectId();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = URL.createObjectURL(file);
     video.src = objectUrl; video.hidden = false; $("emptyPreview").hidden = true;
@@ -116,8 +122,10 @@
     $("timelineHint").textContent = " · Importa media para começar"; $("timelineDuration").textContent = "Duração: 00:00";
     fileInput.value = ""; trimStart = 0; trimEnd = 0; splitPoints = [];
     if (objectUrl) URL.revokeObjectURL(objectUrl); objectUrl = null;
-    if (window.VideoForgeProjects && typeof window.VideoForgeProjects.clearProject === "function") window.VideoForgeProjects.clearProject();
-    else localStorage.removeItem("videoforge-project");
+    if (projectId && window.VideoForgeProjects && typeof window.VideoForgeProjects.deleteProject === "function") window.VideoForgeProjects.deleteProject(projectId);
+    else if (projectId) { const all = JSON.parse(localStorage.getItem("videoforge-projects") || "{}"); delete all[projectId]; localStorage.setItem("videoforge-projects", JSON.stringify(all)); }
+    projectId = null;
+    if (window.VideoForgeProjects && typeof window.VideoForgeProjects.clearCurrentVideo === "function") window.VideoForgeProjects.clearCurrentVideo();
     notify("Clip removido e projeto limpo.");
   });
   $("themeToggle").addEventListener("click", () => {
@@ -177,14 +185,9 @@
   };
   $("zoomIn").addEventListener("click", () => { zoom = Math.min(300, zoom + 25); $("zoomLabel").textContent = `${zoom}%`; });
   $("zoomOut").addEventListener("click", () => { zoom = Math.max(50, zoom - 25); $("zoomLabel").textContent = `${zoom}%`; });
-  function restoreSavedProject() {
-    let saved = null;
-    try {
-      const raw = window.VideoForgeProjects && typeof window.VideoForgeProjects.loadProject === "function"
-        ? window.VideoForgeProjects.loadProject() : localStorage.getItem("videoforge-project");
-      if (raw) saved = JSON.parse(raw);
-    } catch (error) { saved = null; }
-    if (!saved || !saved.videoUri) return;
+  function applySavedProject(saved) {
+    if (!saved || !saved.videoUri) return false;
+    projectId = saved.id || null;
     video.src = saved.videoUri; video.hidden = false; $("emptyPreview").hidden = true;
     $("inspectorEmpty").hidden = true; $("clipProperties").hidden = false;
     $("previewStatus").textContent = "Projeto recuperado";
@@ -202,10 +205,64 @@
       $("volumeControl").value = Math.round(video.volume * 100);
       $("totalTime").textContent = time(video.duration); $("fileDuration").textContent = time(video.duration);
       $("seekBar").max = Math.max(1, Math.round(video.duration * 100)); updateEditUI();
-      notify("Projeto anterior recuperado.");
+      notify("Projeto aberto com sucesso.");
     };
     video.onerror = () => { notify("O vídeo original já não está disponível. Importa-o novamente para continuar."); video.hidden = true; $("emptyPreview").hidden = false; $("previewStatus").textContent = "Vídeo indisponível"; };
     video.load();
+    return true;
+  }
+  function getProjectList() {
+    try {
+      if (window.VideoForgeProjects && typeof window.VideoForgeProjects.listProjects === "function")
+        return JSON.parse(window.VideoForgeProjects.listProjects() || "[]");
+      return Object.values(JSON.parse(localStorage.getItem("videoforge-projects") || "{}"));
+    } catch (error) { return []; }
+  }
+  function renderProjectLibrary() {
+    const list = $("projectList"), projects = getProjectList();
+    if (!projects.length) { list.innerHTML = '<div class="project-empty">Ainda não existem projetos guardados. Cria um projeto e importa um vídeo para começar.</div>'; return; }
+    list.innerHTML = projects.map(p => {
+      const date = p.updatedAt ? new Date(Number(p.updatedAt)).toLocaleString() : "Data desconhecida";
+      return '<article class="project-card"><div class="project-card-main"><b>'+escapeHtml(p.projectName || "Projeto sem título")+'</b><span>'+escapeHtml(p.fileName || "Vídeo")+'</span><small>Atualizado: '+escapeHtml(date)+'</small></div><div class="project-card-actions"><button class="outline-btn" data-open-project="'+escapeHtml(p.id)+'">Abrir</button><button class="mini-btn" data-delete-project="'+escapeHtml(p.id)+'" aria-label="Eliminar projeto">×</button></div></article>';
+    }).join("");
+    list.querySelectorAll("[data-open-project]").forEach(button => button.addEventListener("click", () => {
+      const id = button.dataset.openProject;
+      try {
+        const raw = window.VideoForgeProjects ? window.VideoForgeProjects.loadProject(id) : JSON.stringify(getProjectList().find(p => p.id === id));
+        if (!raw) return notify("Não foi possível abrir o projeto.");
+        const saved = JSON.parse(raw);
+        if (applySavedProject(saved)) { $("libraryDialog").hidden = true; }
+      } catch (error) { notify("O projeto não pôde ser aberto."); }
+    }));
+    list.querySelectorAll("[data-delete-project]").forEach(button => button.addEventListener("click", () => {
+      const id = button.dataset.deleteProject;
+      if (id === projectId) { video.pause(); video.removeAttribute("src"); video.load(); video.hidden = true; $("emptyPreview").hidden = false; $("inspectorEmpty").hidden = false; $("clipProperties").hidden = true; projectId = null; if(window.VideoForgeProjects) window.VideoForgeProjects.clearCurrentVideo(); }
+      if (window.VideoForgeProjects) window.VideoForgeProjects.deleteProject(id);
+      else { const all = JSON.parse(localStorage.getItem("videoforge-projects") || "{}"); delete all[id]; localStorage.setItem("videoforge-projects", JSON.stringify(all)); }
+      renderProjectLibrary(); notify("Projeto eliminado.");
+    }));
+  }
+  function openProjectLibrary() { renderProjectLibrary(); $("libraryDialog").hidden = false; }
+  $("closeLibrary").addEventListener("click", () => { $("libraryDialog").hidden = true; });
+  $("newProject").addEventListener("click", () => {
+    video.pause(); video.removeAttribute("src"); video.load(); video.hidden = true; $("emptyPreview").hidden = false;
+    $("inspectorEmpty").hidden = false; $("clipProperties").hidden = true;
+    $("previewStatus").textContent = "Novo projeto"; $("projectName").textContent = "Projeto sem título";
+    $("fileName").textContent = "—"; $("fileInput").value = "";
+    if (objectUrl) URL.revokeObjectURL(objectUrl); objectUrl = null;
+    trimStart = 0; trimEnd = 0; splitPoints = []; exportSpeed = 1; projectId = null;
+    if (window.VideoForgeProjects) window.VideoForgeProjects.clearCurrentVideo();
+    $("videoTrack").innerHTML = '<div class="track-placeholder">A faixa de vídeo aparecerá aqui</div>';
+    $("timelineHint").textContent = " · Importa media para começar"; $("timelineDuration").textContent = "Duração: 00:00";
+    $("libraryDialog").hidden = true; notify("Novo projeto criado. Importa um vídeo para começar.");
+  });
+  function restoreSavedProject() {
+    const projects = getProjectList();
+    if (projects.length) {
+      const latest = projects[0];
+      const raw = window.VideoForgeProjects ? window.VideoForgeProjects.loadProject(latest.id) : JSON.stringify(latest);
+      try { if (raw) applySavedProject(JSON.parse(raw)); } catch (error) { notify("Não foi possível recuperar o último projeto."); }
+    }
   }
   restoreSavedProject();
   document.querySelectorAll("[data-tool]").forEach(btn => {
