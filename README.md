@@ -1,36 +1,31 @@
 # VideoForge Studio Ultimate
 
-Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + camada Android nativa), edição local e sem funcionalidades de IA.
+Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android nativo).
 
-## Estado atual: Fase 1 — protótipo de interface
-Incluído:
-- Interface inicial premium Obsidian Dark / Pearl Light.
-- Importação local de um vídeo no navegador/WebView.
-- Pré-visualização e controlos de reprodução.
-- Timeline visual inicial com faixa de vídeo e áudio.
-- Propriedades básicas do clip: velocidade e volume.
-- Estrutura responsiva para ecrãs móveis.
+## Regras permanentes
+- **Sem inteligência artificial:** não integrar IA generativa, modelos, efeitos inteligentes, serviços de IA ou dependências de IA.
+- O processamento de media deve acontecer localmente no dispositivo.
+- Compatibilidade mínima planeada: Android 11 (API 30).
+- A interface e os recursos essenciais são empacotados no APK; não dependem de fontes remotas.
+- Não guardar credenciais, tokens ou segredos no repositório.
 
-Incluído nesta etapa adicional:
-- Estrutura Android nativa com WebView local.
-- Seletor de vídeos do dispositivo via Android Storage Access Framework.
-- Recursos HTML/CSS/JavaScript empacotados dentro do APK, sem depender de alojamento externo.
-- Workflow GitHub Actions para compilar um APK de depuração e publicar o artefacto.
-- Dependência de fontes remotas removida do CSS para manter a interface disponível offline.
+## Estado verificado
+- Interface web inicial com temas Obsidian Dark e Pearl Light.
+- Importação de vídeo através do seletor Android.
+- Pré-visualização HTML5 local.
+- Projeto Android/WebView configurado.
+- GitHub Actions compilou com sucesso um APK de depuração no run 7.
 
-Ainda não incluído:
-- Motor de corte e montagem real.
-- Exportação/renderização de vídeo.
-- Persistência de projetos.
-- Integração Android nativa, MediaCodec, OpenGL ES ou FFmpeg.
-- Permissões e seletor de ficheiros Android.
+## Ainda em desenvolvimento
+- Motor de edição não destrutiva (cortes, divisão e organização de segmentos).
+- Motor de renderização/exportação local.
+- Persistência completa dos projetos e dos ficheiros de origem.
+- Testes de reprodução e desempenho em dispositivos Android físicos.
 
-## Executar o protótipo
-Abrir `index.html` num navegador moderno. A próxima etapa será criar o invólucro nativo Android/WebView e compilar um APK através de GitHub Actions.
+## Compilar
+O workflow `.github/workflows/build-apk.yml` compila o APK de depuração e publica-o como artefacto do GitHub Actions. O APK de depuração não é uma versão de lançamento assinada para distribuição na Play Store.
 
-## Princípios
-- Edição e exportação devem funcionar localmente no dispositivo.
-- Sem IA, sem processamento obrigatório em servidores.
-- Compatibilidade mínima pretendida: Android 11.
-- Desempenho e formatos suportados serão validados em dispositivos reais.
-- Não incluir chaves, tokens ou credenciais no repositório.
+## Estrutura
+- `index.html`, `css/`, `js/`: interface.
+- `app/`: aplicação Android nativa e recursos WebView.
+- `.github/workflows/`: compilação automatizada.
