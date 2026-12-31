@@ -45,3 +45,7 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 
 ## Compilar
 O workflow `.github/workflows/build-apk.yml` compila o APK de depuração e publica-o como artefacto do GitHub Actions. O APK de depuração não é uma versão de lançamento assinada para distribuição na Play Store.
+
+
+### Timeline export
+- Timeline split points are exported as sequential segments with Media3 Composition. Each segment preserves its selected source interval.
