@@ -117,7 +117,10 @@
       return notify("A exportação nativa só está disponível na aplicação Android.");
     }
     $("exportNote").textContent = "Escolhe onde guardar o MP4. O processamento acontece neste dispositivo.";
-    window.VideoForgeNative.exportVideo(trimStart, trimEnd, withWatermark);
+    const points = splitPoints.filter(p => p > trimStart && p < trimEnd).sort((a,b) => a-b);
+    const bounds = [trimStart, ...points, trimEnd];
+    const segments = bounds.slice(0, -1).map((start, i) => ({ start, end: bounds[i + 1] }));
+    window.VideoForgeNative.exportVideo(JSON.stringify(segments), withWatermark);
   }
   $("exportBtn").addEventListener("click", openExportDialog);
   $("closeExport").addEventListener("click", () => { exportDialog.hidden = true; });
