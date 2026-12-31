@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const video = $("videoPreview"), fileInput = $("fileInput");
   let objectUrl = null, zoom = 100, toastTimer = null;
-  let trimStart = 0, trimEnd = 0, splitPoints = [], waitingForReward = false;
+  let trimStart = 0, trimEnd = 0, splitPoints = [], waitingForReward = false, exportBusy = false;
   function notify(message) {
     const el = $("toast"); el.textContent = message; el.classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
@@ -106,11 +106,14 @@
   $("saveProject").addEventListener("click", () => notify("Guardar projeto completo será ligado ao gestor de projetos."));
   const exportDialog = $("exportDialog");
   function openExportDialog() {
+    if (exportBusy) return notify("A exportação já está em curso.");
     if (!video.duration || !Number.isFinite(video.duration)) return notify("Importa um vídeo antes de exportar.");
     exportDialog.hidden = false;
   }
   function startNativeExport(withWatermark) {
+    exportBusy = true;
     if (!window.VideoForgeNative || typeof window.VideoForgeNative.exportVideo !== "function") {
+      exportBusy = false;
       return notify("A exportação nativa só está disponível na aplicação Android.");
     }
     $("exportNote").textContent = "Escolhe onde guardar o MP4. O processamento acontece neste dispositivo.";
@@ -127,6 +130,7 @@
       return notify("O anúncio recompensado não está disponível nesta versão.");
     }
     waitingForReward = true;
+    exportBusy = true;
     $("exportNote").textContent = "A aguardar a confirmação do anúncio recompensado…";
     exportDialog.hidden = true;
     window.VideoForgeAds.requestNoWatermarkReward();
@@ -138,10 +142,12 @@
       notify("Recompensa confirmada. A preparar exportação sem marca de água.");
       startNativeExport(false);
     } else {
+      exportBusy = false;
       notify("Anúncio não concluído ou recompensa indisponível. Podes exportar com marca de água gratuitamente.");
     }
   };
   window.VideoForgeExportResult = (success, message) => {
+    exportBusy = false;
     notify(message || (success ? "Exportação concluída." : "A exportação falhou."));
   };
   $("zoomIn").addEventListener("click", () => { zoom = Math.min(300, zoom + 25); $("zoomLabel").textContent = `${zoom}%`; });
