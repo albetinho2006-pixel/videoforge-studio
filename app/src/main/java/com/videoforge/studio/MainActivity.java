@@ -67,6 +67,7 @@ public final class MainActivity extends Activity {
     private double pendingTrimStart;
     private double pendingTrimEnd;
     private boolean pendingWatermark;
+    private boolean exportPending = false;
     private Transformer activeTransformer;
 
     @Override
@@ -161,7 +162,7 @@ public final class MainActivity extends Activity {
             sendExportResultToWeb(false, "Importa um vídeo antes de exportar.");
             return;
         }
-        if (activeTransformer != null) {
+        if (exportPending || activeTransformer != null) {
             sendExportResultToWeb(false, "Já existe uma exportação em curso.");
             return;
         }
@@ -170,6 +171,7 @@ public final class MainActivity extends Activity {
             sendExportResultToWeb(false, "Intervalo de exportação inválido.");
             return;
         }
+        exportPending = true;
         pendingTrimStart = startSeconds;
         pendingTrimEnd = endSeconds;
         pendingWatermark = watermark;
@@ -264,6 +266,7 @@ public final class MainActivity extends Activity {
         pendingExportFile = null;
         pendingExportUri = null;
         activeTransformer = null;
+        exportPending = false;
     }
 
     private void sendRewardResultToWeb(boolean earned) {
@@ -316,6 +319,7 @@ public final class MainActivity extends Activity {
                 pendingExportUri = data.getData();
                 runLocalExport();
             } else {
+                cleanupExport();
                 sendExportResultToWeb(false, "Exportação cancelada.");
             }
             return;
