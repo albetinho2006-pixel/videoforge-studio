@@ -12,6 +12,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -42,6 +46,7 @@ import androidx.media3.effect.TextOverlay;
 import androidx.media3.effect.TextureOverlay;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.EditedMediaItem;
+import androidx.media3.transformer.EditedMediaItemSequence;
 import androidx.media3.transformer.ExportException;
 import androidx.media3.transformer.ExportResult;
 import androidx.media3.transformer.Transformer;
@@ -64,8 +69,7 @@ public final class MainActivity extends Activity {
     private Uri selectedVideoUri;
     private Uri pendingExportUri;
     private File pendingExportFile;
-    private double pendingTrimStart;
-    private double pendingTrimEnd;
+    private JSONArray pendingSegments;
     private boolean pendingWatermark;
     private boolean exportPending = false;
     private Transformer activeTransformer;
@@ -157,7 +161,7 @@ public final class MainActivity extends Activity {
         webView.evaluateJavascript(script, null);
     }
 
-    private void startExport(double startSeconds, double endSeconds, boolean watermark) {
+    private void startExport(String segmentsJson, boolean watermark) {
         if (selectedVideoUri == null) {
             sendExportResultToWeb(false, "Importa um vídeo antes de exportar.");
             return;
@@ -166,14 +170,24 @@ public final class MainActivity extends Activity {
             sendExportResultToWeb(false, "Já existe uma exportação em curso.");
             return;
         }
-        if (!Double.isFinite(startSeconds) || !Double.isFinite(endSeconds)
-                || startSeconds < 0 || endSeconds <= startSeconds) {
-            sendExportResultToWeb(false, "Intervalo de exportação inválido.");
+        try {
+            pendingSegments = new JSONArray(segmentsJson);
+            if (pendingSegments.length() == 0 || pendingSegments.length() > 100) {
+                throw new IllegalArgumentException("Invalid segment count");
+            }
+            for (int i = 0; i < pendingSegments.length(); i++) {
+                JSONObject segment = pendingSegments.getJSONObject(i);
+                double start = segment.getDouble("start");
+                double end = segment.getDouble("end");
+                if (!Double.isFinite(start) || !Double.isFinite(end) || start < 0 || end <= start) {
+                    throw new IllegalArgumentException("Invalid segment bounds");
+                }
+            }
+        } catch (Exception invalid) {
+            sendExportResultToWeb(false, "Os segmentos da timeline são inválidos.");
             return;
         }
         exportPending = true;
-        pendingTrimStart = startSeconds;
-        pendingTrimEnd = endSeconds;
         pendingWatermark = watermark;
         Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         create.addCategory(Intent.CATEGORY_OPENABLE);
@@ -186,30 +200,38 @@ public final class MainActivity extends Activity {
         if (pendingExportUri == null || selectedVideoUri == null) return;
         try {
             pendingExportFile = new File(getCacheDir(), "videoforge-" + System.currentTimeMillis() + ".mp4");
-            MediaItem.ClippingConfiguration clipping = new MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs((long) (pendingTrimStart * 1000d))
-                    .setEndPositionMs((long) (pendingTrimEnd * 1000d))
-                    .build();
-            MediaItem input = new MediaItem.Builder()
-                    .setUri(selectedVideoUri)
-                    .setClippingConfiguration(clipping)
-                    .build();
-
-            EditedMediaItem.Builder editedBuilder = new EditedMediaItem.Builder(input);
-            if (pendingWatermark) {
-                StaticOverlaySettings settings = new StaticOverlaySettings.Builder()
-                        .setOverlayFrameAnchor(-1f, -1f)
-                        .setBackgroundFrameAnchor(-0.94f, -0.94f)
-                        .setAlphaScale(0.88f)
+            List<EditedMediaItem> editedItems = new ArrayList<>();
+            for (int i = 0; i < pendingSegments.length(); i++) {
+                JSONObject segment = pendingSegments.getJSONObject(i);
+                double start = segment.getDouble("start");
+                double end = segment.getDouble("end");
+                MediaItem.ClippingConfiguration clipping = new MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs((long) (start * 1000d))
+                        .setEndPositionMs((long) (end * 1000d))
                         .build();
-                SpannableString label = new SpannableString("VideoForge Studio Ultimate");
-                label.setSpan(new ForegroundColorSpan(Color.WHITE), 0, label.length(),
-                        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                TextOverlay overlay = TextOverlay.createStaticTextOverlay(label, settings);
-                OverlayEffect overlayEffect = new OverlayEffect(Collections.singletonList(overlay));
-                editedBuilder.setEffects(new Effects(Collections.emptyList(),
-                        Collections.singletonList(overlayEffect)));
+                MediaItem input = new MediaItem.Builder()
+                        .setUri(selectedVideoUri)
+                        .setClippingConfiguration(clipping)
+                        .build();
+                EditedMediaItem.Builder editedBuilder = new EditedMediaItem.Builder(input);
+                if (pendingWatermark) {
+                    StaticOverlaySettings settings = new StaticOverlaySettings.Builder()
+                            .setOverlayFrameAnchor(-1f, -1f)
+                            .setBackgroundFrameAnchor(-0.94f, -0.94f)
+                            .setAlphaScale(0.88f)
+                            .build();
+                    SpannableString label = new SpannableString("VideoForge Studio Ultimate");
+                    label.setSpan(new ForegroundColorSpan(Color.WHITE), 0, label.length(),
+                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    TextOverlay overlay = TextOverlay.createStaticTextOverlay(label, settings);
+                    OverlayEffect overlayEffect = new OverlayEffect(Collections.singletonList(overlay));
+                    editedBuilder.setEffects(new Effects(Collections.emptyList(),
+                            Collections.singletonList(overlayEffect)));
+                }
+                editedItems.add(editedBuilder.build());
             }
+            EditedMediaItemSequence sequence = EditedMediaItemSequence.withAudioAndVideoFrom(editedItems);
+            Composition composition = new Composition.Builder(sequence).build();
 
             Transformer.Listener listener = new Transformer.Listener() {
                 @Override public void onCompleted(Composition composition, ExportResult result) {
@@ -223,7 +245,7 @@ public final class MainActivity extends Activity {
                 }
             };
             activeTransformer = new Transformer.Builder(this).addListener(listener).build();
-            activeTransformer.start(editedBuilder.build(), pendingExportFile.getAbsolutePath());
+            activeTransformer.start(composition, pendingExportFile.getAbsolutePath());
         } catch (Exception error) {
             Log.e(TAG, "Could not start local export", error);
             cleanupExport();
@@ -265,6 +287,7 @@ public final class MainActivity extends Activity {
         if (pendingExportFile != null) pendingExportFile.delete();
         pendingExportFile = null;
         pendingExportUri = null;
+        pendingSegments = null;
         activeTransformer = null;
         exportPending = false;
     }
@@ -278,8 +301,8 @@ public final class MainActivity extends Activity {
 
     private final class ExportBridge {
         @JavascriptInterface
-        public void exportVideo(double startSeconds, double endSeconds, boolean watermark) {
-            runOnUiThread(() -> startExport(startSeconds, endSeconds, watermark));
+        public void exportVideo(String segmentsJson, boolean watermark) {
+            runOnUiThread(() -> startExport(segmentsJson, watermark));
         }
     }
 
