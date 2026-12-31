@@ -14,6 +14,9 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 - Google Mobile Ads SDK e UMP estão integrados no módulo Android.
 - São usados apenas IDs de demonstração oficiais da Google durante o desenvolvimento.
 - O intersticial só pode ser solicitado pela ponte nativa depois de uma exportação realmente concluída. A exportação ainda não está implementada, por isso nenhum anúncio intersticial é apresentado no fluxo atual.
+- Regra de monetização prevista: toda exportação gratuita inclui a marca de água VideoForge. Uma exportação sem marca de água exige um anúncio recompensado concluído e validado pelo SDK nativo.
+- A ponte Android já inclui o carregamento de anúncios recompensados de teste e o método `VideoForgeAds.requestNoWatermarkReward()`. O resultado é devolvido a `window.VideoForgeAdsResult(true|false)`; só `true`, emitido pelo callback oficial de recompensa, poderá desbloquear uma exportação sem marca de água.
+- Se o anúncio não estiver disponível, falhar ou não for concluído, não há desbloqueio; a exportação normal com marca de água deverá continuar disponível.
 - Não mostrar publicidade na timeline, durante a edição ou durante a exportação.
 - Antes de produção, criar a aplicação e blocos de anúncios na conta AdMob, substituir o App ID e os blocos de teste pelos IDs reais, configurar mensagens de privacidade/consentimento e testar a política.
 - Nunca clicar nos anúncios de teste ou produção para gerar receita artificial.
@@ -27,7 +30,7 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 
 ## Ainda em desenvolvimento
 - Motor de edição não destrutiva (cortes, divisão e organização de segmentos).
-- Motor de renderização/exportação local.
+- Motor de renderização/exportação local, incluindo aplicação efetiva da marca de água e exportação sem marca de água após recompensa.
 - Persistência completa dos projetos e dos ficheiros de origem.
 - Ecrã inicial/biblioteca separado do editor, onde poderá existir um banner discreto.
 - Testes de reprodução e desempenho em dispositivos Android físicos.
