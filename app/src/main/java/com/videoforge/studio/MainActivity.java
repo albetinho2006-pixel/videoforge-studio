@@ -230,26 +230,33 @@ public final class MainActivity extends Activity {
     }
 
     private void finishExportCopy() {
-        boolean copied = false;
-        try {
-            if (pendingExportFile == null || !pendingExportFile.exists() || pendingExportFile.length() == 0) {
-                throw new IOException("Export output is empty");
+        final File source = pendingExportFile;
+        final Uri destination = pendingExportUri;
+        new Thread(() -> {
+            boolean copied = false;
+            try {
+                if (source == null || !source.exists() || source.length() == 0) {
+                    throw new IOException("Export output is empty");
+                }
+                try (InputStream in = new FileInputStream(source);
+                     OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
+                    if (out == null) throw new IOException("Cannot open destination");
+                    byte[] buffer = new byte[64 * 1024];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                    out.flush();
+                }
+                copied = true;
+            } catch (Exception error) {
+                Log.e(TAG, "Could not save exported video", error);
             }
-            try (InputStream in = new FileInputStream(pendingExportFile);
-                 OutputStream out = getContentResolver().openOutputStream(pendingExportUri, "w")) {
-                if (out == null) throw new IOException("Cannot open destination");
-                byte[] buffer = new byte[64 * 1024];
-                int count;
-                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-                out.flush();
-            }
-            copied = true;
-        } catch (Exception error) {
-            Log.e(TAG, "Could not save exported video", error);
-        } finally {
-            cleanupExport();
-        }
-        sendExportResultToWeb(copied, copied ? "Vídeo exportado e guardado." : "A exportação terminou, mas não foi possível guardar o ficheiro.");
+            final boolean saved = copied;
+            runOnUiThread(() -> {
+                cleanupExport();
+                sendExportResultToWeb(saved, saved ? "Vídeo exportado e guardado."
+                        : "A exportação terminou, mas não foi possível guardar o ficheiro.");
+            });
+        }, "VideoForge-Save-Export").start();
     }
 
     private void cleanupExport() {
