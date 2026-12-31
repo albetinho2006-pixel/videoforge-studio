@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const video = $("videoPreview"), fileInput = $("fileInput");
   let objectUrl = null, zoom = 100, toastTimer = null;
-  let trimStart = 0, trimEnd = 0, splitPoints = [], waitingForReward = false, exportBusy = false;
+  let trimStart = 0, trimEnd = 0, splitPoints = [], waitingForReward = false, exportBusy = false, exportSpeed = 1;
   function notify(message) {
     const el = $("toast"); el.textContent = message; el.classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
@@ -87,7 +87,7 @@
     if (splitPoints.some(x => Math.abs(x-p)<0.05)) return notify("Já existe uma divisão neste ponto.");
     splitPoints.push(p); updateEditUI(); notify("Divisão adicionada à timeline.");
   });
-  $("speedSelect").addEventListener("change", e => { video.playbackRate = Number(e.target.value); notify(`Velocidade: ${e.target.value}×`); });
+  $("speedSelect").addEventListener("change", e => { exportSpeed = Number(e.target.value); video.playbackRate = exportSpeed; notify(`Velocidade: ${e.target.value}×`); });
   $("volumeControl").addEventListener("input", e => video.volume = Number(e.target.value) / 100);
   $("removeClip").addEventListener("click", () => {
     video.pause(); video.removeAttribute("src"); video.load();
@@ -120,7 +120,7 @@
     const points = splitPoints.filter(p => p > trimStart && p < trimEnd).sort((a,b) => a-b);
     const bounds = [trimStart, ...points, trimEnd];
     const segments = bounds.slice(0, -1).map((start, i) => ({ start, end: bounds[i + 1] }));
-    window.VideoForgeNative.exportVideo(JSON.stringify(segments), withWatermark);
+    window.VideoForgeNative.exportVideo(JSON.stringify(segments), withWatermark, exportSpeed);
   }
   $("exportBtn").addEventListener("click", openExportDialog);
   $("closeExport").addEventListener("click", () => { exportDialog.hidden = true; });
