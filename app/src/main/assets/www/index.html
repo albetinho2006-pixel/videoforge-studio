@@ -67,6 +67,16 @@
         <input id="fileInput" type="file" accept="video/*" hidden>
       </section>
     </main>
+    <section class="export-dialog" id="exportDialog" hidden role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+      <div class="export-card panel">
+        <div class="panel-heading"><span>EXPORTAÇÃO</span><button class="mini-btn" id="closeExport" aria-label="Fechar">×</button></div>
+        <h2 id="exportTitle">Escolhe como exportar</h2>
+        <p>O VideoForge é gratuito. A exportação normal inclui a marca de água.</p>
+        <button class="primary-btn full" id="exportWithWatermark">Exportar com marca de água · Grátis</button>
+        <button class="outline-btn full" id="exportWithoutWatermark">Ver anúncio e exportar sem marca de água</button>
+        <small id="exportNote">O anúncio só desbloqueia a versão sem marca de água depois de a recompensa ser confirmada.</small>
+      </div>
+    </section>
     <div class="toast" id="toast" role="status"></div>
   </div>
   <script src="js/app.js"></script>
