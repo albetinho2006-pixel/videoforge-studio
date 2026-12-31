@@ -234,6 +234,22 @@
         if (applySavedProject(saved)) { $("libraryDialog").hidden = true; }
       } catch (error) { notify("O projeto não pôde ser aberto."); }
     }));
+    list.querySelectorAll("[data-rename-project]").forEach(button => button.addEventListener("click", () => {
+      const id = button.dataset.renameProject;
+      const item = getProjectList().find(p => p.id === id);
+      const name = window.prompt("Novo nome do projeto:", item ? item.projectName : "");
+      if (name === null) return;
+      const cleanName = name.trim();
+      if (!cleanName || cleanName.length > 80) return notify("O nome deve ter entre 1 e 80 caracteres.");
+      let renamed = false;
+      if (window.VideoForgeProjects && window.VideoForgeProjects.renameProject) renamed = window.VideoForgeProjects.renameProject(id, cleanName);
+      else {
+        const all = JSON.parse(localStorage.getItem("videoforge-projects") || "{}");
+        if (all[id]) { all[id].projectName = cleanName; all[id].updatedAt = Date.now(); localStorage.setItem("videoforge-projects", JSON.stringify(all)); renamed = true; }
+      }
+      if (renamed) { if (id === projectId) $("projectName").textContent = cleanName; renderProjectLibrary(); notify("Projeto renomeado."); }
+      else notify("Não foi possível renomear o projeto.");
+    }));
     list.querySelectorAll("[data-delete-project]").forEach(button => button.addEventListener("click", () => {
       const id = button.dataset.deleteProject;
       if (id === projectId) { video.pause(); video.removeAttribute("src"); video.load(); video.hidden = true; $("emptyPreview").hidden = false; $("inspectorEmpty").hidden = false; $("clipProperties").hidden = true; projectId = null; if(window.VideoForgeProjects) window.VideoForgeProjects.clearCurrentVideo(); }
