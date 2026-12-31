@@ -32,13 +32,14 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 - Motor de renderização local baseado em AndroidX Media3 Transformer: MP4, corte por intervalo e overlay de marca de água VideoForge na exportação gratuita.
 - A exportação sem marca de água é desbloqueada apenas após a recompensa do anúncio e usa o mesmo renderizador sem overlay.
 - O exportador guarda o MP4 através do seletor de documentos Android. Compatibilidade e desempenho ainda precisam de testes físicos no Itel A58 Pro.
-- Persistência completa dos projetos e dos ficheiros de origem.
+- Persistência local do último projeto: URI persistente do vídeo, cortes, divisões, velocidade e volume; recuperação automática ao reabrir a aplicação.
 - Ecrã inicial/biblioteca separado do editor, onde poderá existir um banner discreto.
 - Testes de reprodução e desempenho em dispositivos Android físicos.
 
 ## Motor de exportação
 - AndroidX Media3 Transformer 1.11.1 executa o processamento local e produz MP4.
-- A exportação respeita o intervalo de corte definido no editor.
+- A exportação respeita os intervalos de corte e as divisões da timeline, aplicando a velocidade escolhida.
+- O último projeto é guardado localmente com a referência persistente ao vídeo de origem e recuperado ao abrir novamente a aplicação.
 - A modalidade gratuita aplica texto VideoForge diretamente aos frames; a modalidade sem marca de água só pode ser iniciada após confirmação do anúncio recompensado.
 - O ficheiro temporário é criado na cache privada e copiado para o destino escolhido pelo utilizador através do seletor Android, sem bloquear a interface durante a cópia.
 - As divisões da timeline, velocidade, faixas adicionais e restantes efeitos ainda não são aplicados ao ficheiro exportado.
