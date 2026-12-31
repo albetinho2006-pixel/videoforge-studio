@@ -2,6 +2,7 @@ package com.videoforge.studio;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
@@ -63,6 +64,7 @@ public final class MainActivity extends Activity {
     private static final String TEST_REWARDED_UNIT = "ca-app-pub-3940256099942544/5224354917";
 
     private WebView webView;
+    private SharedPreferences projectPreferences;
     private ValueCallback<Uri[]> pendingFileCallback;
     private ConsentInformation consentInformation;
     private RewardedAd rewardedAd;
@@ -80,6 +82,12 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        projectPreferences = getSharedPreferences("videoforge_projects", MODE_PRIVATE);
+        String savedVideoUri = projectPreferences.getString("video_uri", null);
+        if (savedVideoUri != null) {
+            try { selectedVideoUri = Uri.parse(savedVideoUri); }
+            catch (Exception ignored) { selectedVideoUri = null; }
+        }
         webView = new WebView(this);
         setContentView(webView);
 
@@ -93,6 +101,7 @@ public final class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new AdsBridge(), "VideoForgeAds");
         webView.addJavascriptInterface(new ExportBridge(), "VideoForgeNative");
+        webView.addJavascriptInterface(new ProjectBridge(), "VideoForgeProjects");
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !"file".equals(request.getUrl().getScheme());
@@ -319,6 +328,29 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private final class ProjectBridge {
+        @JavascriptInterface
+        public boolean saveProject(String projectJson) {
+            try {
+                if (selectedVideoUri == null) return false;
+                JSONObject project = new JSONObject(projectJson);
+                project.put("videoUri", selectedVideoUri.toString());
+                projectPreferences.edit().putString("video_uri", selectedVideoUri.toString())
+                        .putString("project_json", project.toString()).apply();
+                return true;
+            } catch (Exception error) {
+                Log.e(TAG, "Could not save project", error);
+                return false;
+            }
+        }
+        @JavascriptInterface
+        public String loadProject() { return projectPreferences.getString("project_json", ""); }
+        @JavascriptInterface
+        public void clearProject() {
+            projectPreferences.edit().remove("video_uri").remove("project_json").apply();
+            selectedVideoUri = null;
+        }
+    }
     private final class AdsBridge {
         @JavascriptInterface
         public void requestNoWatermarkReward() {
