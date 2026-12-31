@@ -2,8 +2,6 @@ package com.videoforge.studio;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.content.ContentResolver;
-import android.os.Environment;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
@@ -13,7 +11,6 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Collections;
 import android.net.Uri;
 import android.os.Bundle;
@@ -30,8 +27,6 @@ import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.FullScreenContentCallback;
 import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
-import com.google.android.gms.ads.interstitial.InterstitialAd;
-import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.android.ump.ConsentInformation;
@@ -57,15 +52,12 @@ public final class MainActivity extends Activity {
     private static final int PICK_VIDEO = 4102;
     private static final int CREATE_EXPORT = 4103;
 
-    // Google demo ad unit. Replace with the app's own AdMob unit before release.
-    private static final String TEST_INTERSTITIAL_UNIT = "ca-app-pub-3940256099942544/1033173712";
     // Official Google rewarded test unit. Replace before production.
     private static final String TEST_REWARDED_UNIT = "ca-app-pub-3940256099942544/5224354917";
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
     private ConsentInformation consentInformation;
-    private InterstitialAd interstitialAd;
     private RewardedAd rewardedAd;
     private boolean rewardedAdLoading = false;
     private boolean adsSdkInitialized = false;
@@ -135,33 +127,8 @@ public final class MainActivity extends Activity {
         if (adsSdkInitialized) return;
         adsSdkInitialized = true;
         MobileAds.initialize(this, initializationStatus -> runOnUiThread(() -> {
-            loadInterstitial();
             loadRewardedAd();
         }));
-    }
-
-    private void loadInterstitial() {
-        if (!adsSdkInitialized || isFinishing()) return;
-        AdRequest request = new AdRequest.Builder().build();
-        InterstitialAd.load(this, TEST_INTERSTITIAL_UNIT, request, new InterstitialAdLoadCallback() {
-            @Override public void onAdLoaded(InterstitialAd ad) {
-                interstitialAd = ad;
-                interstitialAd.setFullScreenContentCallback(new FullScreenContentCallback() {
-                    @Override public void onAdDismissedFullScreenContent() {
-                        interstitialAd = null;
-                        loadInterstitial();
-                    }
-                    @Override public void onAdFailedToShowFullScreenContent(com.google.android.gms.ads.AdError error) {
-                        interstitialAd = null;
-                        loadInterstitial();
-                    }
-                });
-            }
-            @Override public void onAdFailedToLoad(LoadAdError error) {
-                interstitialAd = null;
-                Log.d(TAG, "Interstitial not available: " + error.getMessage());
-            }
-        });
     }
 
     private void loadRewardedAd() {
@@ -318,30 +285,21 @@ public final class MainActivity extends Activity {
                 }
                 RewardedAd readyAd = rewardedAd;
                 rewardedAd = null;
+                final boolean[] earned = {false};
                 readyAd.setFullScreenContentCallback(new FullScreenContentCallback() {
-                    @Override public void onAdDismissedFullScreenContent() { loadRewardedAd(); }
+                    @Override public void onAdDismissedFullScreenContent() {
+                        sendRewardResultToWeb(earned[0]);
+                        loadRewardedAd();
+                    }
                     @Override public void onAdFailedToShowFullScreenContent(com.google.android.gms.ads.AdError error) {
                         sendRewardResultToWeb(false);
                         loadRewardedAd();
                     }
                 });
-                readyAd.show(MainActivity.this, rewardItem -> sendRewardResultToWeb(true));
+                readyAd.show(MainActivity.this, rewardItem -> earned[0] = true);
             });
         }
 
-        @JavascriptInterface
-        public void onExportCompleted() {
-            runOnUiThread(() -> {
-                // Ads never block export. They are considered only after a successful export.
-                if (isFinishing() || interstitialAd == null) {
-                    loadInterstitial();
-                    return;
-                }
-                InterstitialAd readyAd = interstitialAd;
-                interstitialAd = null;
-                readyAd.show(MainActivity.this);
-            });
-        }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -360,6 +318,13 @@ public final class MainActivity extends Activity {
                     ? new Uri[]{data.getData()} : null;
             pendingFileCallback.onReceiveValue(result);
             pendingFileCallback = null;
+            if (result != null) {
+                selectedVideoUri = result[0];
+                try {
+                    getContentResolver().takePersistableUriPermission(
+                            selectedVideoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (SecurityException ignored) { }
+            }
         }
     }
 
