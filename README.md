@@ -36,5 +36,12 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 - Ecrã inicial/biblioteca separado do editor, onde poderá existir um banner discreto.
 - Testes de reprodução e desempenho em dispositivos Android físicos.
 
+## Motor de exportação
+- AndroidX Media3 Transformer 1.11.1 executa o processamento local e produz MP4.
+- A exportação respeita o intervalo de corte definido no editor.
+- A modalidade gratuita aplica texto VideoForge diretamente aos frames; a modalidade sem marca de água só pode ser iniciada após confirmação do anúncio recompensado.
+- O ficheiro temporário é criado na cache privada e copiado para o destino escolhido pelo utilizador através do seletor Android, sem bloquear a interface durante a cópia.
+- As divisões da timeline, velocidade, faixas adicionais e restantes efeitos ainda não são aplicados ao ficheiro exportado.
+
 ## Compilar
 O workflow `.github/workflows/build-apk.yml` compila o APK de depuração e publica-o como artefacto do GitHub Actions. O APK de depuração não é uma versão de lançamento assinada para distribuição na Play Store.
