@@ -19,6 +19,8 @@ import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
@@ -29,11 +31,15 @@ public final class MainActivity extends Activity {
 
     // Google demo ad unit. Replace with the app's own AdMob unit before release.
     private static final String TEST_INTERSTITIAL_UNIT = "ca-app-pub-3940256099942544/1033173712";
+    // Official Google rewarded test unit. Replace before production.
+    private static final String TEST_REWARDED_UNIT = "ca-app-pub-3940256099942544/5224354917";
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
     private ConsentInformation consentInformation;
     private InterstitialAd interstitialAd;
+    private RewardedAd rewardedAd;
+    private boolean rewardedAdLoading = false;
     private boolean adsSdkInitialized = false;
 
     @Override
@@ -92,7 +98,10 @@ public final class MainActivity extends Activity {
     private void initializeAdsSdk() {
         if (adsSdkInitialized) return;
         adsSdkInitialized = true;
-        MobileAds.initialize(this, initializationStatus -> runOnUiThread(this::loadInterstitial));
+        MobileAds.initialize(this, initializationStatus -> runOnUiThread(() -> {
+            loadInterstitial();
+            loadRewardedAd();
+        }));
     }
 
     private void loadInterstitial() {
@@ -119,7 +128,53 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void loadRewardedAd() {
+        if (!adsSdkInitialized || isFinishing() || rewardedAd != null || rewardedAdLoading) return;
+        rewardedAdLoading = true;
+        RewardedAd.load(this, TEST_REWARDED_UNIT, new AdRequest.Builder().build(),
+                new RewardedAdLoadCallback() {
+                    @Override public void onAdLoaded(RewardedAd ad) {
+                        rewardedAdLoading = false;
+                        rewardedAd = ad;
+                    }
+                    @Override public void onAdFailedToLoad(LoadAdError error) {
+                        rewardedAdLoading = false;
+                        rewardedAd = null;
+                        Log.d(TAG, "Rewarded ad not available: " + error.getMessage());
+                    }
+                });
+    }
+
+    private void sendRewardResultToWeb(boolean earned) {
+        if (webView == null || isFinishing()) return;
+        String script = "if (window.VideoForgeAdsResult) window.VideoForgeAdsResult("
+                + (earned ? "true" : "false") + ");";
+        webView.evaluateJavascript(script, null);
+    }
+
     private final class AdsBridge {
+        @JavascriptInterface
+        public void requestNoWatermarkReward() {
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (rewardedAd == null) {
+                    sendRewardResultToWeb(false);
+                    loadRewardedAd();
+                    return;
+                }
+                RewardedAd readyAd = rewardedAd;
+                rewardedAd = null;
+                readyAd.setFullScreenContentCallback(new FullScreenContentCallback() {
+                    @Override public void onAdDismissedFullScreenContent() { loadRewardedAd(); }
+                    @Override public void onAdFailedToShowFullScreenContent(com.google.android.gms.ads.AdError error) {
+                        sendRewardResultToWeb(false);
+                        loadRewardedAd();
+                    }
+                });
+                readyAd.show(MainActivity.this, rewardItem -> sendRewardResultToWeb(true));
+            });
+        }
+
         @JavascriptInterface
         public void onExportCompleted() {
             runOnUiThread(() -> {
