@@ -39,6 +39,8 @@ import com.google.android.ump.UserMessagingPlatform;
 
 import androidx.media3.transformer.Effects;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.C;
+import androidx.media3.common.audio.SpeedProvider;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.effect.OverlayEffect;
 import androidx.media3.effect.StaticOverlaySettings;
@@ -71,6 +73,7 @@ public final class MainActivity extends Activity {
     private File pendingExportFile;
     private JSONArray pendingSegments;
     private boolean pendingWatermark;
+    private float pendingSpeed = 1.0f;
     private boolean exportPending = false;
     private Transformer activeTransformer;
 
@@ -161,7 +164,7 @@ public final class MainActivity extends Activity {
         webView.evaluateJavascript(script, null);
     }
 
-    private void startExport(String segmentsJson, boolean watermark) {
+    private void startExport(String segmentsJson, boolean watermark, float speed) {
         if (selectedVideoUri == null) {
             sendExportResultToWeb(false, "Importa um vídeo antes de exportar.");
             return;
@@ -187,8 +190,13 @@ public final class MainActivity extends Activity {
             sendExportResultToWeb(false, "Os segmentos da timeline são inválidos.");
             return;
         }
+        if (!Float.isFinite(speed) || speed < 0.5f || speed > 2.0f) {
+            sendExportResultToWeb(false, "A velocidade selecionada não é suportada.");
+            return;
+        }
         exportPending = true;
         pendingWatermark = watermark;
+        pendingSpeed = speed;
         Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         create.addCategory(Intent.CATEGORY_OPENABLE);
         create.setType("video/mp4");
@@ -213,7 +221,12 @@ public final class MainActivity extends Activity {
                         .setUri(selectedVideoUri)
                         .setClippingConfiguration(clipping)
                         .build();
-                EditedMediaItem.Builder editedBuilder = new EditedMediaItem.Builder(input);
+                SpeedProvider speedProvider = new SpeedProvider() {
+                    @Override public float getSpeed(long timeUs) { return pendingSpeed; }
+                    @Override public long getNextSpeedChangeTimeUs(long timeUs) { return C.TIME_UNSET; }
+                };
+                EditedMediaItem.Builder editedBuilder = new EditedMediaItem.Builder(input)
+                        .setSpeed(speedProvider);
                 if (pendingWatermark) {
                     StaticOverlaySettings settings = new StaticOverlaySettings.Builder()
                             .setOverlayFrameAnchor(-1f, -1f)
@@ -301,8 +314,8 @@ public final class MainActivity extends Activity {
 
     private final class ExportBridge {
         @JavascriptInterface
-        public void exportVideo(String segmentsJson, boolean watermark) {
-            runOnUiThread(() -> startExport(segmentsJson, watermark));
+        public void exportVideo(String segmentsJson, boolean watermark, float speed) {
+            runOnUiThread(() -> startExport(segmentsJson, watermark, speed));
         }
     }
 
