@@ -2,6 +2,19 @@ package com.videoforge.studio;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentResolver;
+import android.os.Environment;
+import android.text.Spannable;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
+import android.graphics.Color;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.Collections;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -25,9 +38,24 @@ import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
 
+import androidx.media3.common.Effects;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.effect.OverlayEffect;
+import androidx.media3.effect.StaticOverlaySettings;
+import androidx.media3.effect.TextOverlay;
+import androidx.media3.effect.TextureOverlay;
+import androidx.media3.transformer.Composition;
+import androidx.media3.transformer.EditedMediaItem;
+import androidx.media3.transformer.ExportException;
+import androidx.media3.transformer.ExportResult;
+import androidx.media3.transformer.Transformer;
+
+@UnstableApi
 public final class MainActivity extends Activity {
     private static final String TAG = "VideoForge";
     private static final int PICK_VIDEO = 4102;
+    private static final int CREATE_EXPORT = 4103;
 
     // Google demo ad unit. Replace with the app's own AdMob unit before release.
     private static final String TEST_INTERSTITIAL_UNIT = "ca-app-pub-3940256099942544/1033173712";
@@ -41,6 +69,13 @@ public final class MainActivity extends Activity {
     private RewardedAd rewardedAd;
     private boolean rewardedAdLoading = false;
     private boolean adsSdkInitialized = false;
+    private Uri selectedVideoUri;
+    private Uri pendingExportUri;
+    private File pendingExportFile;
+    private double pendingTrimStart;
+    private double pendingTrimEnd;
+    private boolean pendingWatermark;
+    private Transformer activeTransformer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,6 +92,7 @@ public final class MainActivity extends Activity {
         settings.setSupportZoom(false);
 
         webView.addJavascriptInterface(new AdsBridge(), "VideoForgeAds");
+        webView.addJavascriptInterface(new ExportBridge(), "VideoForgeNative");
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !"file".equals(request.getUrl().getScheme());
@@ -145,11 +181,133 @@ public final class MainActivity extends Activity {
                 });
     }
 
+    private void sendExportResultToWeb(boolean success, String message) {
+        if (webView == null || isFinishing()) return;
+        String safe = message.replace("\\", "\\\\").replace("'", "\\'");
+        String script = "if (window.VideoForgeExportResult) window.VideoForgeExportResult("
+                + (success ? "true" : "false") + ", '" + safe + "');";
+        webView.evaluateJavascript(script, null);
+    }
+
+    private void startExport(double startSeconds, double endSeconds, boolean watermark) {
+        if (selectedVideoUri == null) {
+            sendExportResultToWeb(false, "Importa um vídeo antes de exportar.");
+            return;
+        }
+        if (activeTransformer != null) {
+            sendExportResultToWeb(false, "Já existe uma exportação em curso.");
+            return;
+        }
+        if (!Double.isFinite(startSeconds) || !Double.isFinite(endSeconds)
+                || startSeconds < 0 || endSeconds <= startSeconds) {
+            sendExportResultToWeb(false, "Intervalo de exportação inválido.");
+            return;
+        }
+        pendingTrimStart = startSeconds;
+        pendingTrimEnd = endSeconds;
+        pendingWatermark = watermark;
+        Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        create.addCategory(Intent.CATEGORY_OPENABLE);
+        create.setType("video/mp4");
+        create.putExtra(Intent.EXTRA_TITLE, "VideoForge-Export.mp4");
+        startActivityForResult(create, CREATE_EXPORT);
+    }
+
+    private void runLocalExport() {
+        if (pendingExportUri == null || selectedVideoUri == null) return;
+        try {
+            pendingExportFile = new File(getCacheDir(), "videoforge-" + System.currentTimeMillis() + ".mp4");
+            MediaItem.ClippingConfiguration clipping = new MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs((long) (pendingTrimStart * 1000d))
+                    .setEndPositionMs((long) (pendingTrimEnd * 1000d))
+                    .build();
+            MediaItem input = new MediaItem.Builder()
+                    .setUri(selectedVideoUri)
+                    .setClippingConfiguration(clipping)
+                    .build();
+
+            EditedMediaItem.Builder editedBuilder = new EditedMediaItem.Builder(input);
+            if (pendingWatermark) {
+                StaticOverlaySettings settings = new StaticOverlaySettings.Builder()
+                        .setOverlayFrameAnchor(-1f, -1f)
+                        .setBackgroundFrameAnchor(-0.94f, -0.94f)
+                        .setAlphaScale(0.88f)
+                        .build();
+                SpannableString label = new SpannableString("VideoForge Studio Ultimate");
+                label.setSpan(new ForegroundColorSpan(Color.WHITE), 0, label.length(),
+                        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                TextOverlay overlay = TextOverlay.createStaticTextOverlay(label, settings);
+                OverlayEffect overlayEffect = new OverlayEffect(Collections.singletonList(overlay));
+                editedBuilder.setEffects(new Effects(Collections.emptyList(),
+                        Collections.singletonList(overlayEffect)));
+            }
+
+            Transformer.Listener listener = new Transformer.Listener() {
+                @Override public void onCompleted(Composition composition, ExportResult result) {
+                    finishExportCopy();
+                }
+                @Override public void onError(Composition composition, ExportResult result,
+                                             ExportException exception) {
+                    Log.e(TAG, "Video export failed", exception);
+                    cleanupExport();
+                    sendExportResultToWeb(false, "Não foi possível exportar este vídeo neste dispositivo.");
+                }
+            };
+            activeTransformer = new Transformer.Builder(this).addListener(listener).build();
+            activeTransformer.start(editedBuilder.build(), pendingExportFile.getAbsolutePath());
+        } catch (Exception error) {
+            Log.e(TAG, "Could not start local export", error);
+            cleanupExport();
+            sendExportResultToWeb(false, "Falha ao preparar a exportação.");
+        }
+    }
+
+    private void finishExportCopy() {
+        boolean copied = false;
+        try {
+            if (pendingExportFile == null || !pendingExportFile.exists() || pendingExportFile.length() == 0) {
+                throw new IOException("Export output is empty");
+            }
+            try (InputStream in = new FileInputStream(pendingExportFile);
+                 OutputStream out = getContentResolver().openOutputStream(pendingExportUri, "w")) {
+                if (out == null) throw new IOException("Cannot open destination");
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                out.flush();
+            }
+            copied = true;
+        } catch (Exception error) {
+            Log.e(TAG, "Could not save exported video", error);
+        } finally {
+            cleanupExport();
+        }
+        sendExportResultToWeb(copied, copied ? "Vídeo exportado e guardado." : "A exportação terminou, mas não foi possível guardar o ficheiro.");
+        if (copied) {
+            AdsBridge bridge = new AdsBridge();
+            bridge.onExportCompleted();
+        }
+    }
+
+    private void cleanupExport() {
+        if (pendingExportFile != null) pendingExportFile.delete();
+        pendingExportFile = null;
+        pendingExportUri = null;
+        activeTransformer = null;
+    }
+
     private void sendRewardResultToWeb(boolean earned) {
         if (webView == null || isFinishing()) return;
         String script = "if (window.VideoForgeAdsResult) window.VideoForgeAdsResult("
                 + (earned ? "true" : "false") + ");";
         webView.evaluateJavascript(script, null);
+    }
+
+    private final class ExportBridge {
+        @JavascriptInterface
+        public void exportVideo(double startSeconds, double endSeconds, boolean watermark) {
+            runOnUiThread(() -> startExport(startSeconds, endSeconds, watermark));
+        }
     }
 
     private final class AdsBridge {
@@ -192,6 +350,15 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == CREATE_EXPORT) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                pendingExportUri = data.getData();
+                runLocalExport();
+            } else {
+                sendExportResultToWeb(false, "Exportação cancelada.");
+            }
+            return;
+        }
         if (requestCode == PICK_VIDEO && pendingFileCallback != null) {
             Uri[] result = resultCode == RESULT_OK && data != null && data.getData() != null
                     ? new Uri[]{data.getData()} : null;
@@ -207,6 +374,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (pendingFileCallback != null) pendingFileCallback.onReceiveValue(null);
+        if (activeTransformer != null) activeTransformer.cancel();
+        cleanupExport();
         if (webView != null) { webView.removeJavascriptInterface("VideoForgeAds"); webView.destroy(); webView = null; }
         super.onDestroy();
     }
