@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
     // Official Google rewarded test unit. Replace before production.
     private static final String TEST_REWARDED_UNIT = "ca-app-pub-3940256099942544/5224354917";
     // Official Google banner test unit. Replace before production.
-    private static final String TEST_BANNER_UNIT = "ca-app-pub-3940256099942544/6300978111";
+    private static final String TEST_BANNER_UNIT = "ca-app-pub-3940256099942544/9214589741";
 
     private WebView webView;
     private FrameLayout bannerContainer;
