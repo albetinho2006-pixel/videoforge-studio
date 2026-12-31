@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10131c">
+  <title>VideoForge Studio Ultimate</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-theme="dark">
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="VideoForge Studio">
+        <span class="brand-mark">V</span>
+        <span><b>VideoForge</b><small>STUDIO ULTIMATE</small></span>
+      </a>
+      <div class="top-actions">
+        <button id="themeToggle" class="icon-btn" title="Alternar tema" aria-label="Alternar tema">☼</button>
+        <button id="saveProject" class="quiet-btn">Guardar projeto</button>
+        <button id="exportBtn" class="primary-btn">Exportar</button>
+      </div>
+    </header>
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="section-label">PROJETO</div>
+        <button class="side-item active">▣ <span>Editor</span></button>
+        <button class="side-item" id="mediaTab">▤ <span>Biblioteca</span></button>
+        <div class="side-divider"></div>
+        <div class="section-label">FERRAMENTAS</div>
+        <button class="tool-item" data-tool="media">＋ <span>Importar media</span></button>
+        <button class="tool-item" data-tool="cut">✂ <span>Cortar</span></button>
+        <button class="tool-item" data-tool="audio">♫ <span>Áudio</span></button>
+        <button class="tool-item" data-tool="text">T <span>Texto</span></button>
+        <button class="tool-item" data-tool="effects">✧ <span>Efeitos</span></button>
+        <div class="sidebar-bottom"><span class="status-dot"></span> Processamento local<small>Sem serviços externos</small></div>
+      </aside>
+      <section class="editor-area">
+        <div class="project-heading"><div><span class="eyebrow">ESPAÇO DE TRABALHO</span><h1 id="projectName">Projeto sem título</h1></div><span class="local-badge">● OFFLINE READY</span></div>
+        <div class="studio-grid">
+          <section class="preview-panel panel">
+            <div class="panel-heading"><span>PRÉ-VISUALIZAÇÃO</span><span id="previewStatus">Nenhum ficheiro</span></div>
+            <div class="preview-stage" id="previewStage">
+              <div class="empty-preview" id="emptyPreview"><div class="play-orb">▶</div><b>O teu próximo vídeo começa aqui.</b><span>Importa um vídeo para iniciar a edição.</span><button class="primary-btn" id="importMain">＋ Importar vídeo</button></div>
+              <video id="videoPreview" controls playsinline hidden></video>
+            </div>
+            <div class="preview-controls"><span id="currentTime">00:00.00</span><input id="seekBar" type="range" min="0" max="1000" value="0" aria-label="Posição do vídeo"><span id="totalTime">00:00.00</span></div>
+          </section>
+          <section class="inspector panel">
+            <div class="panel-heading"><span>PROPRIEDADES</span><span class="muted">CLIP</span></div>
+            <div class="inspector-empty" id="inspectorEmpty"><div class="property-icon">◈</div><b>Nenhum clip selecionado</b><p>Importa um vídeo para veres as propriedades e começares a trabalhar.</p></div>
+            <div id="clipProperties" hidden>
+              <label>Nome do ficheiro</label><div class="property-value" id="fileName">—</div>
+              <label>Duração</label><div class="property-value" id="fileDuration">—</div>
+              <label>Velocidade</label><select id="speedSelect"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1× Normal</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
+              <label>Volume</label><input id="volumeControl" type="range" min="0" max="100" value="100">
+              <button class="outline-btn full" id="removeClip">Remover clip</button>
+            </div>
+          </section>
+        </div>
+        <section class="timeline-panel panel">
+          <div class="timeline-toolbar"><div><span class="panel-title">TIMELINE</span><span class="muted" id="timelineHint"> · Importa media para começar</span></div><div class="timeline-actions"><button class="mini-btn" id="zoomOut">−</button><span id="zoomLabel">100%</span><button class="mini-btn" id="zoomIn">＋</button></div></div>
+          <div class="ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span></div>
+          <div class="track-row"><div class="track-label">▣ V1</div><div class="track-content" id="videoTrack"><div class="track-placeholder">A faixa de vídeo aparecerá aqui</div></div></div>
+          <div class="track-row"><div class="track-label">♫ A1</div><div class="track-content audio-track"><div class="track-placeholder">Faixa de áudio</div></div></div>
+          <div class="timeline-footer"><span>00:00.00</span><span id="timelineDuration">Duração: 00:00</span></div>
+        </section>
+        <input id="fileInput" type="file" accept="video/*" hidden>
+      </section>
+    </main>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <script src="js/app.js"></script>
+</body>
+</html>
