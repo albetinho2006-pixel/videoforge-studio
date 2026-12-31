@@ -11,6 +11,13 @@ Incluído:
 - Propriedades básicas do clip: velocidade e volume.
 - Estrutura responsiva para ecrãs móveis.
 
+Incluído nesta etapa adicional:
+- Estrutura Android nativa com WebView local.
+- Seletor de vídeos do dispositivo via Android Storage Access Framework.
+- Recursos HTML/CSS/JavaScript empacotados dentro do APK, sem depender de alojamento externo.
+- Workflow GitHub Actions para compilar um APK de depuração e publicar o artefacto.
+- Dependência de fontes remotas removida do CSS para manter a interface disponível offline.
+
 Ainda não incluído:
 - Motor de corte e montagem real.
 - Exportação/renderização de vídeo.
