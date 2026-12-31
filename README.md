@@ -13,11 +13,10 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 ## Publicidade (fase de integração/teste)
 - Google Mobile Ads SDK e UMP estão integrados no módulo Android.
 - São usados apenas IDs de demonstração oficiais da Google durante o desenvolvimento.
-- O intersticial só pode ser solicitado pela ponte nativa depois de uma exportação realmente concluída. A exportação ainda não está implementada, por isso nenhum anúncio intersticial é apresentado no fluxo atual.
-- Regra de monetização prevista: toda exportação gratuita inclui a marca de água VideoForge. Uma exportação sem marca de água exige um anúncio recompensado concluído e validado pelo SDK nativo.
-- A ponte Android já inclui o carregamento de anúncios recompensados de teste e o método `VideoForgeAds.requestNoWatermarkReward()`. O resultado é devolvido a `window.VideoForgeAdsResult(true|false)`; só `true`, emitido pelo callback oficial de recompensa, poderá desbloquear uma exportação sem marca de água.
-- Se o anúncio não estiver disponível, falhar ou não for concluído, não há desbloqueio; a exportação normal com marca de água deverá continuar disponível.
-- Não mostrar publicidade na timeline, durante a edição ou durante a exportação.
+- Regra de monetização: a exportação gratuita aplica a marca de água VideoForge; a opção sem marca de água exige um anúncio recompensado concluído e validado pelo callback nativo do Google Mobile Ads SDK.
+- A unidade recompensada ainda usa o ID oficial de teste da Google. Substituir pelo ID real da unidade antes da publicação.
+- Se o anúncio não estiver disponível, falhar ou não for concluído, a opção sem marca de água não é desbloqueada. A exportação gratuita com marca de água continua disponível.
+- A publicidade não aparece na timeline nem durante a edição. Não empilhar um intersticial logo depois do anúncio recompensado.
 - Antes de produção, criar a aplicação e blocos de anúncios na conta AdMob, substituir o App ID e os blocos de teste pelos IDs reais, configurar mensagens de privacidade/consentimento e testar a política.
 - Nunca clicar nos anúncios de teste ou produção para gerar receita artificial.
 
@@ -29,8 +28,10 @@ Editor de vídeo Android com interface híbrida (HTML/CSS/JavaScript + Android n
 - GitHub Actions já compilou um APK de depuração em execução anterior.
 
 ## Ainda em desenvolvimento
-- Motor de edição não destrutiva (cortes, divisão e organização de segmentos).
-- Motor de renderização/exportação local, incluindo aplicação efetiva da marca de água e exportação sem marca de água após recompensa.
+- A timeline já regista visualmente cortes e divisões; a exportação atual aplica o intervalo de início/fim. A composição de múltiplos segmentos ainda não está ligada ao renderizador.
+- Motor de renderização local baseado em AndroidX Media3 Transformer: MP4, corte por intervalo e overlay de marca de água VideoForge na exportação gratuita.
+- A exportação sem marca de água é desbloqueada apenas após a recompensa do anúncio e usa o mesmo renderizador sem overlay.
+- O exportador guarda o MP4 através do seletor de documentos Android. Compatibilidade e desempenho ainda precisam de testes físicos no Itel A58 Pro.
 - Persistência completa dos projetos e dos ficheiros de origem.
 - Ecrã inicial/biblioteca separado do editor, onde poderá existir um banner discreto.
 - Testes de reprodução e desempenho em dispositivos Android físicos.
