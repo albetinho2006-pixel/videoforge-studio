@@ -406,6 +406,27 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean renameProject(String id, String newName) {
+            try {
+                String name = newName == null ? "" : newName.trim();
+                if (name.isEmpty() || name.length() > 80) return false;
+                File file = getProjectFile(id);
+                if (file == null || !file.isFile()) return false;
+                JSONObject project = new JSONObject(readProjectFile(file));
+                project.put("projectName", name);
+                project.put("updatedAt", System.currentTimeMillis());
+                try (OutputStream out = new java.io.FileOutputStream(file)) {
+                    out.write(project.toString().getBytes("UTF-8"));
+                    out.flush();
+                }
+                return true;
+            } catch (Exception error) {
+                Log.e(TAG, "Could not rename project", error);
+                return false;
+            }
+        }
+
+        @JavascriptInterface
         public boolean deleteProject(String id) {
             File file = getProjectFile(id);
             return file != null && (!file.exists() || file.delete());
